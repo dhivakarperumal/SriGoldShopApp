@@ -174,7 +174,7 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
   const [error, setError] = useState('');
   const [openingDocumentId, setOpeningDocumentId] = useState<string | number | null>(null);
   const [activeTab, setActiveTab] = useState<CustomerDetailTab>('personal');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -360,6 +360,7 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
 
   return (
     <ScreenShell onBack={onBack} title="Customer Details">
+      <View className="flex-1">
       <ScrollView contentContainerClassName="gap-4 p-4 pb-8">
         <View className="rounded-2xl border border-slate-200 bg-white p-4">
           <View className="flex-row items-center">
@@ -408,10 +409,9 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
         </View>
         <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <Pressable
-            onPress={() => setIsSidebarOpen(open => !open)}
+            onPress={() => setIsSidebarOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel={`${isSidebarOpen ? 'Collapse' : 'Expand'} customer sections`}
-            accessibilityState={{ expanded: isSidebarOpen }}
+            accessibilityLabel="Open customer sections sidebar"
             className="flex-row items-center px-4 py-3.5"
           >
             <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-emerald-50">
@@ -432,70 +432,7 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
                 {activeTabTitle}
               </Text>
             </View>
-            <View className="flex-row items-center rounded-full bg-slate-100 px-3 py-1.5">
-              <Text className="mr-1.5 text-[10px] font-bold text-slate-600">
-                {isSidebarOpen ? 'Hide menu' : 'Open menu'}
-              </Text>
-              <Svg
-                width={14}
-                height={14}
-                viewBox="0 0 24 24"
-                fill="none"
-                style={{ transform: [{ rotate: isSidebarOpen ? '180deg' : '0deg' }] }}
-              >
-                <Path
-                  d="m6 9 6 6 6-6"
-                  stroke="#475569"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </Svg>
-            </View>
           </Pressable>
-          {isSidebarOpen ? (
-            <View className="gap-1 border-t border-slate-100 p-2">
-              {detailTabs.map((tab, index) => {
-                const selected = activeTab === tab.id;
-                return (
-                  <Pressable
-                    key={tab.id}
-                    onPress={() => setActiveTab(tab.id)}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected }}
-                    className={`flex-row items-center rounded-xl px-3 py-3 ${
-                      selected ? 'bg-emerald-50' : 'bg-white active:bg-slate-50'
-                    }`}
-                  >
-                    <View
-                      className={`mr-3 h-8 w-8 items-center justify-center rounded-lg ${
-                        selected ? 'bg-primary' : 'bg-slate-100'
-                      }`}
-                    >
-                      <Text className={`text-xs font-extrabold ${selected ? 'text-white' : 'text-slate-500'}`}>
-                        {String(index + 1).padStart(2, '0')}
-                      </Text>
-                    </View>
-                    <Text className={`flex-1 text-sm font-bold ${selected ? 'text-primary' : 'text-slate-700'}`}>
-                      {tab.title}
-                    </Text>
-                    {tab.count !== undefined ? (
-                      <Text
-                        className={`min-w-7 rounded-full px-2 py-1 text-center text-[10px] font-extrabold ${
-                          selected ? 'bg-primary text-white' : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {tab.count}
-                      </Text>
-                    ) : null}
-                    {selected ? (
-                      <View className="ml-2 h-2 w-2 rounded-full bg-primary" />
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
         </View>
 
         {activeTab === 'personal' ? (
@@ -698,6 +635,81 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
         </View>
         ) : null}
       </ScrollView>
+      {isSidebarOpen ? (
+        <View className="absolute inset-0 z-30 flex-row">
+          <Pressable
+            onPress={() => setIsSidebarOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close customer sections sidebar"
+            className="absolute inset-0 bg-slate-950/50"
+          />
+          <View className="h-full w-72 max-w-[85%] bg-white shadow-2xl">
+            <View className="bg-primary px-5 pb-5 pt-6">
+              <View className="flex-row items-center justify-between">
+                <View>
+                  <Text className="text-[10px] font-bold uppercase tracking-widest text-emerald-100">
+                    Customer menu
+                  </Text>
+                  <Text className="mt-1 text-lg font-extrabold text-white">Details</Text>
+                </View>
+                <Pressable
+                  onPress={() => setIsSidebarOpen(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close sidebar"
+                  className="h-10 w-10 items-center justify-center rounded-xl bg-white/15"
+                >
+                  <Text className="text-2xl font-light text-white">×</Text>
+                </Pressable>
+              </View>
+              <Text className="mt-3 text-xs text-emerald-100" numberOfLines={1}>
+                {customer.full_name}
+              </Text>
+            </View>
+            <ScrollView className="flex-1" contentContainerClassName="gap-1 p-3">
+              {detailTabs.map((tab, index) => {
+                const selected = activeTab === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => {
+                      setActiveTab(tab.id);
+                      setIsSidebarOpen(false);
+                    }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    className={`flex-row items-center rounded-xl px-3 py-3.5 ${
+                      selected ? 'bg-emerald-50' : 'bg-white'
+                    }`}
+                  >
+                    <View
+                      className={`mr-3 h-9 w-9 items-center justify-center rounded-xl ${
+                        selected ? 'bg-primary' : 'bg-slate-100'
+                      }`}
+                    >
+                      <Text className={`text-xs font-extrabold ${selected ? 'text-white' : 'text-slate-500'}`}>
+                        {String(index + 1).padStart(2, '0')}
+                      </Text>
+                    </View>
+                    <Text className={`flex-1 text-sm font-bold ${selected ? 'text-primary' : 'text-slate-700'}`}>
+                      {tab.title}
+                    </Text>
+                    {tab.count !== undefined ? (
+                      <Text
+                        className={`min-w-7 rounded-full px-2 py-1 text-center text-[10px] font-extrabold ${
+                          selected ? 'bg-primary text-white' : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {tab.count}
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      ) : null}
+      </View>
     </ScreenShell>
   );
 }
