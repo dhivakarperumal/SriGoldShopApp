@@ -387,7 +387,7 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
   return (
     <ScreenShell onBack={onBack} title="Customer Details">
       <View className="flex-1">
-      <ScrollView contentContainerClassName="gap-4 p-4 pb-8">
+      <View className="px-4 pt-4">
         <Pressable
           onPress={() => setIsSidebarOpen(true)}
           accessibilityRole="button"
@@ -414,6 +414,11 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
           </View>
           <Ionicons name="chevron-forward" size={20} color="#064A36" />
         </Pressable>
+      </View>
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="gap-4 px-4 pb-2 pt-4"
+      >
         <View className="overflow-hidden rounded-3xl border border-[#E8D39D] bg-[#FFF9E9] shadow-md">
           <View className="flex-row items-center bg-[#004632] px-4 py-5">
             {customer.photo_url ? (
@@ -763,7 +768,7 @@ function ScreenShell({
         </Pressable>
         <Text className="flex-1 text-base font-extrabold text-white">{title}</Text>
       </View>
-      <SafeAreaView className="flex-1" edges={['bottom', 'left', 'right']}>
+      <SafeAreaView className="flex-1" edges={['left', 'right']}>
         {children}
       </SafeAreaView>
     </View>
