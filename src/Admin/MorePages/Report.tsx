@@ -646,6 +646,7 @@ function Report({ onBack }: Props) {
   const activeFilterCount = [filters.startDate, filters.endDate, filters.status, filters.paymentMethod]
     .filter(Boolean).length;
   const pagination = report?.pagination;
+  const isLoanReport = activeTab !== 'billing' && activeTab !== 'dealers';
   const overviewMetrics = config.metrics.filter(metric => metric.type === 'currency');
   const visibleOverviewMetrics = overviewMetrics.length ? overviewMetrics : config.metrics;
   const maxOverviewValue = Math.max(
@@ -841,7 +842,7 @@ function Report({ onBack }: Props) {
               </View>
             </View>
 
-            <View className="rounded-2xl border border-slate-200 bg-white p-4">
+            <View className={isLoanReport ? undefined : 'rounded-2xl border border-slate-200 bg-white p-4'}>
               <View className="mb-3 flex-row items-start justify-between gap-2">
                 <View className="min-w-0 flex-1">
                   <Text className="text-base font-extrabold text-slate-900">{config.title} report</Text>
@@ -863,7 +864,7 @@ function Report({ onBack }: Props) {
                         ? recordValue(row, 'bill_number')
                         : recordValue(row, 'loan_number');
                     const rowId = String(row.id ?? row.bill_id ?? row.transaction_id ?? row.dealer_code ?? rowTitle ?? rowIndex);
-                    if (activeTab !== 'billing' && activeTab !== 'dealers') {
+                    if (isLoanReport) {
                       return (
                         <LoanReportCard
                           key={`${rowId}-${rowIndex}`}
