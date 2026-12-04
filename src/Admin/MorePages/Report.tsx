@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import RNFS from 'react-native-fs';
 import FileShare from 'react-native-share';
 import { Alert } from '../../Components/AppAlert';
@@ -378,6 +379,7 @@ const getErrorMessage = (error: unknown): string => {
 
 function Report({ onBack }: Props) {
   const [activeTab, setActiveTab] = useState<ReportType>('all-loans');
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
   const [report, setReport] = useState<ReportResponse | null>(null);
@@ -387,6 +389,7 @@ function Report({ onBack }: Props) {
   const [retryKey, setRetryKey] = useState(0);
   const [exporting, setExporting] = useState(false);
   const config = REPORTS[activeTab];
+  const activeTabTitle = TABS.find(tab => tab.id === activeTab)?.label ?? 'Report sections';
 
   const requestParams = useMemo(() => {
     const dateRangeValid = Boolean(filters.startDate && filters.endDate);
@@ -604,26 +607,25 @@ function Report({ onBack }: Props) {
           />
         }
       >
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View className="flex-row gap-2">
-            {TABS.map(tab => {
-              const selected = activeTab === tab.id;
-              return (
-                <Pressable
-                  key={tab.id}
-                  onPress={() => changeTab(tab.id)}
-                  className={`rounded-xl border px-4 py-3 ${selected ? 'border-primary bg-primary' : 'border-slate-200 bg-white'}`}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                >
-                  <Text className={`text-xs font-bold ${selected ? 'text-white' : 'text-slate-600'}`}>
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+        <Pressable
+          onPress={() => setIsMenuOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Open report sections menu"
+          className="flex-row items-center rounded-2xl border border-[#E8D39D] bg-[#FFFDF7] p-3.5 shadow-md"
+        >
+          <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl border border-[#F0E2BD] bg-[#F8F0D8]">
+            <Ionicons name="menu-outline" size={23} color="#064A36" />
           </View>
-        </ScrollView>
+          <View className="min-w-0 flex-1">
+            <Text className="text-[10px] font-bold uppercase tracking-widest text-[#9A8352]">
+              Report sections
+            </Text>
+            <Text className="mt-0.5 text-sm font-extrabold text-[#064A36]">
+              {activeTabTitle}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color="#064A36" />
+        </Pressable>
 
         <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <View>
@@ -898,6 +900,71 @@ function Report({ onBack }: Props) {
           </>
         ) : null}
       </ScrollView>
+      {isMenuOpen ? (
+        <View className="absolute inset-0 z-30 flex-row">
+          <Pressable
+            onPress={() => setIsMenuOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close report sections menu"
+            className="absolute inset-0 bg-[#05291F]/60"
+          />
+          <View className="h-full w-72 max-w-[85%] border-r-2 border-[#D6B95E] bg-[#FFFCF5] shadow-2xl">
+            <View className="border-b border-[#CDA94F] bg-[#064A36] px-5 pb-5 pt-6">
+              <View className="flex-row items-center justify-between">
+                <View>
+                  <Text className="text-[10px] font-bold uppercase tracking-widest text-emerald-100">
+                    Report menu
+                  </Text>
+                  <Text className="mt-1 text-lg font-extrabold text-white">Sections</Text>
+                </View>
+                <Pressable
+                  onPress={() => setIsMenuOpen(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close report menu"
+                  className="h-10 w-10 items-center justify-center rounded-xl bg-white/15"
+                >
+                  <Text className="text-2xl font-light text-[#F2D58A]">×</Text>
+                </Pressable>
+              </View>
+              <Text className="mt-3 text-xs text-emerald-100" numberOfLines={1}>
+                {activeTabTitle}
+              </Text>
+            </View>
+            <ScrollView className="flex-1" contentContainerClassName="gap-1 p-3">
+              {TABS.map((tab, index) => {
+                const selected = activeTab === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => {
+                      changeTab(tab.id);
+                      setIsMenuOpen(false);
+                    }}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    className={`flex-row items-center rounded-xl border px-3 py-3.5 ${
+                      selected ? 'border-[#E8D39D] bg-[#F6F0DF]' : 'border-transparent bg-[#FFFCF5]'
+                    }`}
+                  >
+                    <View
+                      className={`mr-3 h-9 w-9 items-center justify-center rounded-xl ${
+                        selected ? 'bg-[#064A36]' : 'bg-[#F0EAD9]'
+                      }`}
+                    >
+                      <Text className={`text-xs font-extrabold ${selected ? 'text-white' : 'text-slate-500'}`}>
+                        {String(index + 1).padStart(2, '0')}
+                      </Text>
+                    </View>
+                    <Text className={`flex-1 text-sm font-bold ${selected ? 'text-primary' : 'text-slate-700'}`}>
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
