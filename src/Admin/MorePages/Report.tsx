@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import RNFS from 'react-native-fs';
 import FileShare from 'react-native-share';
@@ -229,6 +232,34 @@ const numberValue = (value: unknown): number => {
 const formatCurrency = (value: unknown): string =>
   `₹${numberValue(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
+const toIsoDate = (date: Date): string =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const parseIsoDate = (value: string): Date => {
+  const [year, month, day] = value.split('-').map(Number);
+  if (!year || !month || !day) return new Date();
+  const parsed = new Date(year, month - 1, day);
+  return parsed.getFullYear() === year && parsed.getMonth() === month - 1 && parsed.getDate() === day
+    ? parsed
+    : new Date();
+};
+
+const formatDateLabel = (value: string): string => {
+  if (!value) return 'Select date';
+  return parseIsoDate(value).toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const getOverviewIcon = (key: string) => {
+  if (key.includes('paid') || key.includes('payment') || key.includes('collection')) return 'cash-outline';
+  if (key.includes('outstanding') || key.includes('overdue') || key.includes('pending')) return 'alert-circle-outline';
+  if (key.includes('loan') || key.includes('bill') || key.includes('dealer')) return 'wallet-outline';
+  return 'stats-chart-outline';
+};
+
 const formatValue = (value: unknown, type?: ValueType): string => {
   if (value == null || value === '') return '—';
   if (type === 'currency') return formatCurrency(value);
@@ -380,6 +411,9 @@ const getErrorMessage = (error: unknown): string => {
 function Report({ onBack }: Props) {
   const [activeTab, setActiveTab] = useState<ReportType>('all-loans');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [draftFilters, setDraftFilters] = useState<Filters>(INITIAL_FILTERS);
+  const [datePickerTarget, setDatePickerTarget] = useState<'startDate' | 'endDate' | null>(null);
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
   const [page, setPage] = useState(1);
   const [report, setReport] = useState<ReportResponse | null>(null);
@@ -450,7 +484,40 @@ function Report({ onBack }: Props) {
 
   const clearFilters = () => {
     setFilters(INITIAL_FILTERS);
+    setDraftFilters(INITIAL_FILTERS);
     setPage(1);
+  };
+
+  const openFilters = () => {
+    setDraftFilters(filters);
+    setDatePickerTarget(null);
+    setIsFilterOpen(true);
+  };
+
+  const applyFilters = () => {
+    setFilters(current => ({ ...current, ...draftFilters, search: current.search }));
+    setPage(1);
+    setDatePickerTarget(null);
+    setIsFilterOpen(false);
+  };
+
+  const selectDate = (target: 'startDate' | 'endDate') => {
+    const currentValue = draftFilters[target];
+    const otherDate = target === 'startDate' ? draftFilters.endDate : draftFilters.startDate;
+    const pickerOptions = {
+      value: currentValue ? parseIsoDate(currentValue) : new Date(),
+      mode: 'date' as const,
+      minimumDate: target === 'endDate' && otherDate ? parseIsoDate(otherDate) : undefined,
+      maximumDate: target === 'startDate' && otherDate ? parseIsoDate(otherDate) : undefined,
+      onValueChange: (_event: unknown, date: Date) => {
+        setDraftFilters(current => ({ ...current, [target]: toIsoDate(date) }));
+      },
+    };
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open(pickerOptions);
+    } else {
+      setDatePickerTarget(target);
+    }
   };
 
   const loadAllRows = useCallback(async () => {
@@ -562,7 +629,24 @@ function Report({ onBack }: Props) {
           ? FILTER_OPTIONS.loans
           : [];
   const hasFilters = Object.values(filters).some(Boolean);
+  const activeFilterCount = [filters.startDate, filters.endDate, filters.status, filters.paymentMethod]
+    .filter(Boolean).length;
   const pagination = report?.pagination;
+  const countMetric = config.metrics.find(metric => metric.type === 'count');
+  const overviewMetrics = config.metrics.filter(metric => metric.type === 'currency');
+  const visibleOverviewMetrics = overviewMetrics.length ? overviewMetrics : config.metrics;
+  const maxOverviewValue = Math.max(
+    1,
+    ...visibleOverviewMetrics.map(metric => numberValue(report?.summary?.[metric.key])),
+  );
+  const reportRecordCount = countMetric
+    ? numberValue(report?.summary?.[countMetric.key])
+    : numberValue(pagination?.total);
+  const recordBadgeLabel = activeTab === 'billing'
+    ? 'Bills'
+    : activeTab === 'dealers'
+      ? 'Dealers'
+      : 'Loans';
 
   return (
     <View className="flex-1 bg-background">
@@ -627,110 +711,38 @@ function Report({ onBack }: Props) {
           <Ionicons name="chevron-forward" size={20} color="#064A36" />
         </Pressable>
 
-        <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-          <View>
-            <Text className="text-sm font-extrabold text-slate-800">Refine report</Text>
-            <Text className="mt-0.5 text-xs text-slate-500">Search and filter the results</Text>
-          </View>
+        <View className="flex-row items-center rounded-full border border-[#E8D39D] bg-[#FFFDF7] px-4 py-2 shadow-md">
+          <Ionicons name="search-outline" size={21} color="#064A36" />
           <TextInput
             value={filters.search}
             onChangeText={value => updateFilter('search', value)}
             placeholder={activeTab === 'dealers' ? 'Dealer, contact, phone or code' : 'Customer, mobile, loan or bill ID'}
-            placeholderTextColor="#94a3b8"
-            className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"
+            placeholderTextColor="#718096"
+            className="h-11 min-w-0 flex-1 px-3 text-sm text-slate-800"
             accessibilityLabel="Search report"
           />
-          <View className="flex-row gap-2">
-            <View className="min-w-0 flex-1">
-              <Text className="mb-1 text-[10px] font-bold text-slate-500">START DATE (YYYY-MM-DD)</Text>
-              <TextInput
-                value={filters.startDate}
-                onChangeText={value => updateFilter('startDate', value)}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor="#94a3b8"
-                autoCapitalize="none"
-                className="h-10 rounded-xl border border-slate-200 px-2 text-xs text-slate-800"
-                accessibilityLabel="Report start date"
-              />
-            </View>
-            <View className="min-w-0 flex-1">
-              <Text className="mb-1 text-[10px] font-bold text-slate-500">END DATE (YYYY-MM-DD)</Text>
-              <TextInput
-                value={filters.endDate}
-                onChangeText={value => updateFilter('endDate', value)}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor="#94a3b8"
-                autoCapitalize="none"
-                className="h-10 rounded-xl border border-slate-200 px-2 text-xs text-slate-800"
-                accessibilityLabel="Report end date"
-              />
-            </View>
-          </View>
-          {filterOptions.length ? (
-            <View>
-              <Text className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                {activeTab === 'dealers' ? 'Dealer status' : activeTab === 'billing' ? 'Payment status' : 'Loan status'}
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View className="flex-row gap-2">
-                  {['', ...filterOptions].map(status => {
-                    const selected = filters.status === status;
-                    return (
-                      <Pressable
-                        key={status || 'all-statuses'}
-                        onPress={() => updateFilter('status', status)}
-                        className={`rounded-full border px-3 py-2 ${selected ? 'border-primary bg-primary' : 'border-slate-200 bg-slate-50'}`}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                      >
-                        <Text className={`text-[11px] font-semibold ${selected ? 'text-white' : 'text-slate-600'}`}>
-                          {status || 'All statuses'}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            </View>
-          ) : null}
-          {activeTab === 'billing' ? (
-            <View>
-              <Text className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">Payment method</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View className="flex-row gap-2">
-                  {['', ...PAYMENT_METHODS].map(method => {
-                    const selected = filters.paymentMethod === method;
-                    return (
-                      <Pressable
-                        key={method || 'all-methods'}
-                        onPress={() => updateFilter('paymentMethod', method)}
-                        className={`rounded-full border px-3 py-2 ${selected ? 'border-primary bg-primary' : 'border-slate-200 bg-slate-50'}`}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                      >
-                        <Text className={`text-[11px] font-semibold ${selected ? 'text-white' : 'text-slate-600'}`}>
-                          {method || 'All methods'}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-            </View>
-          ) : null}
-          {hasFilters ? (
-            <Pressable
-              onPress={clearFilters}
-              className="self-start rounded-lg border border-slate-200 px-3 py-2"
-              accessibilityRole="button"
-            >
-              <Text className="text-xs font-bold text-slate-600">Clear filters</Text>
-            </Pressable>
-          ) : null}
-          {Boolean(filters.startDate) !== Boolean(filters.endDate) ? (
-            <Text className="text-[11px] text-amber-700">Enter both dates to apply a date range.</Text>
-          ) : null}
+          <View className="mx-1 h-8 w-px bg-[#E8D39D]" />
+          <Pressable
+            onPress={openFilters}
+            className="relative h-10 w-10 items-center justify-center rounded-full bg-[#F6F0DF]"
+            accessibilityRole="button"
+            accessibilityLabel="Open report filters"
+          >
+            <Ionicons name="funnel-outline" size={20} color="#064A36" />
+            {activeFilterCount ? (
+              <View className="absolute -right-0.5 -top-0.5 h-4 min-w-4 items-center justify-center rounded-full bg-[#D6B95E] px-1">
+                <Text className="text-[9px] font-extrabold text-[#064A36]">{activeFilterCount}</Text>
+              </View>
+            ) : null}
+          </Pressable>
         </View>
+        {hasFilters ? (
+          <View className="-mt-2 flex-row items-center justify-end">
+            <Pressable onPress={clearFilters} accessibilityRole="button">
+              <Text className="text-xs font-bold text-emerald-800">Clear all filters</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <View className="flex-row gap-2">
           <ActionButton label="PDF / Print" onPress={exportPdf} disabled={!report || loading || exporting} />
@@ -779,40 +791,53 @@ function Report({ onBack }: Props) {
             </View>
 
             <View className="rounded-2xl border border-slate-200 bg-white p-4">
-              <Text className="text-base font-extrabold text-slate-900">Report overview</Text>
-              <Text className="mt-1 text-xs text-slate-500">Financial totals and record counts</Text>
-              <View className="mt-4 gap-5">
-                {(['currency', 'count'] as const).map(type => {
-                  const chartMetrics = config.metrics.filter(metric => metric.type === type);
-                  if (!chartMetrics.length) return null;
-                  const largest = Math.max(
-                    1,
-                    ...chartMetrics.map(metric => numberValue(report.summary[metric.key])),
-                  );
-                  const colors = ['#047857', '#D97706', '#0284C7', '#E11D48'];
+              <View className="flex-row items-center gap-3 border-b border-[#F0E4C8] pb-4">
+                <View className="h-11 w-11 items-center justify-center rounded-xl bg-[#E8F3D8]">
+                  <Ionicons name="stats-chart" size={23} color="#075B3A" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-base font-extrabold text-[#064A36]">Report Overview</Text>
+                  <Text className="mt-0.5 text-xs text-slate-600">Financial summary at a glance</Text>
+                </View>
+                <Ionicons name="leaf-outline" size={25} color="#A3C878" />
+              </View>
+              <View className="mt-2 gap-2">
+                {visibleOverviewMetrics.map((metric, index) => {
+                  const amount = numberValue(report.summary[metric.key]);
+                  const width = `${Math.max(amount > 0 ? 3 : 0, (amount / maxOverviewValue) * 100)}%` as `${number}%`;
+                  const palette = [
+                    { icon: '#075B3A', fill: '#08794D' },
+                    { icon: '#C69218', fill: '#E4A91B' },
+                    { icon: '#075B3A', fill: '#08794D' },
+                    { icon: '#A87416', fill: '#D09A24' },
+                  ][index % 4];
+                  const badgeValue = metric.type === 'count' ? amount : reportRecordCount;
                   return (
-                    <View key={type}>
-                      <Text className="mb-3 text-xs font-extrabold uppercase tracking-wide text-slate-700">
-                        {type === 'currency' ? 'Financial overview' : 'Record counts'}
-                      </Text>
-                      <View className="gap-3">
-                        {chartMetrics.map((metric, index) => {
-                          const amount = numberValue(report.summary[metric.key]);
-                          const width = `${Math.max(amount > 0 ? 3 : 0, (amount / largest) * 100)}%` as `${number}%`;
-                          return (
-                            <View key={metric.key}>
-                              <View className="mb-1 flex-row justify-between gap-2">
-                                <Text className="flex-1 text-xs font-semibold text-slate-600">{metric.label}</Text>
-                                <Text className="text-xs font-bold text-slate-800">
-                                  {type === 'currency' ? formatCurrency(amount) : amount.toLocaleString('en-IN')}
-                                </Text>
-                              </View>
-                              <View className="h-2 overflow-hidden rounded-full bg-slate-100">
-                                <View className="h-full rounded-full" style={{ width, backgroundColor: colors[index % colors.length] }} />
-                              </View>
-                            </View>
-                          );
-                        })}
+                    <View key={metric.key} className="flex-row items-center gap-3 py-3">
+                      <View className="h-12 w-12 items-center justify-center rounded-xl bg-[#EEF4DF]">
+                        <Ionicons name={getOverviewIcon(metric.key)} size={24} color={palette.icon} />
+                      </View>
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-xs font-medium text-[#315D4A]" numberOfLines={1}>
+                          {metric.label}
+                        </Text>
+                        <Text className="mt-0.5 text-lg font-extrabold text-[#102D23]" numberOfLines={1}>
+                          {metric.type === 'currency' ? formatCurrency(amount) : amount.toLocaleString('en-IN')}
+                        </Text>
+                        <View className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#F0EFE5]">
+                          <View
+                            className="h-full rounded-full"
+                            style={{ width, backgroundColor: palette.fill }}
+                          />
+                        </View>
+                      </View>
+                      <View className="min-w-[72px] items-center rounded-2xl bg-[#EAF2D4] px-2.5 py-2">
+                        <Text className="text-[10px] font-semibold text-[#315D4A]" numberOfLines={1}>
+                          {metric.type === 'count' ? 'Records' : recordBadgeLabel}
+                        </Text>
+                        <Text className="mt-0.5 text-base font-extrabold text-[#064A36]">
+                          {badgeValue.toLocaleString('en-IN')}
+                        </Text>
                       </View>
                     </View>
                   );
@@ -900,6 +925,193 @@ function Report({ onBack }: Props) {
           </>
         ) : null}
       </ScrollView>
+      <Modal
+        visible={isFilterOpen}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => {
+          setDatePickerTarget(null);
+          setIsFilterOpen(false);
+        }}
+      >
+        <View className="flex-1 justify-end bg-[#05291F]/60">
+          <Pressable
+            onPress={() => {
+              setDatePickerTarget(null);
+              setIsFilterOpen(false);
+            }}
+            className="absolute inset-0"
+            accessibilityRole="button"
+            accessibilityLabel="Close report filters"
+          />
+          <View className="max-h-[88%] rounded-t-[28px] border-t-2 border-[#D6B95E] bg-[#FFFDF7] px-5 pb-7 pt-3">
+            <View className="mb-4 h-1.5 w-12 self-center rounded-full bg-[#D9CEB0]" />
+            <View className="mb-4 flex-row items-center justify-between">
+              <View>
+                <Text className="text-lg font-extrabold text-[#064A36]">Filter reports</Text>
+                <Text className="mt-1 text-xs text-slate-500">Choose dates and refine results</Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  setDatePickerTarget(null);
+                  setIsFilterOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Close filters"
+                className="h-10 w-10 items-center justify-center rounded-full bg-[#F0EAD9]"
+              >
+                <Ionicons name="close" size={22} color="#064A36" />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              className="shrink"
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerClassName="gap-5 pb-4"
+            >
+              <View>
+                <Text className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                  Date range
+                </Text>
+                <View className="flex-row gap-3">
+                  {([
+                    { key: 'startDate', label: 'From' },
+                    { key: 'endDate', label: 'To' },
+                  ] as const).map(item => (
+                    <Pressable
+                      key={item.key}
+                      onPress={() => selectDate(item.key)}
+                      className="min-w-0 flex-1 rounded-xl border border-[#E8D39D] bg-white p-3"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${item.label.toLowerCase()} date`}
+                    >
+                      <Text className="text-[10px] font-bold uppercase tracking-wide text-[#9A8352]">
+                        {item.label}
+                      </Text>
+                      <View className="mt-2 flex-row items-center justify-between gap-2">
+                        <Text className="flex-1 text-sm font-bold text-[#064A36]" numberOfLines={1}>
+                          {formatDateLabel(draftFilters[item.key])}
+                        </Text>
+                        <Ionicons name="calendar-outline" size={18} color="#064A36" />
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+                {Boolean(draftFilters.startDate) !== Boolean(draftFilters.endDate) ? (
+                  <Text className="mt-2 text-[11px] text-amber-700">Select both dates to apply a date range.</Text>
+                ) : null}
+                {Platform.OS === 'ios' && datePickerTarget ? (
+                  <View className="mt-3 overflow-hidden rounded-xl border border-[#E8D39D] bg-white">
+                    <DateTimePicker
+                      value={draftFilters[datePickerTarget]
+                        ? parseIsoDate(draftFilters[datePickerTarget])
+                        : new Date()}
+                      mode="date"
+                      display="inline"
+                      locale="en-IN"
+                      accentColor="#064A36"
+                      minimumDate={datePickerTarget === 'endDate' && draftFilters.startDate
+                        ? parseIsoDate(draftFilters.startDate)
+                        : undefined}
+                      maximumDate={datePickerTarget === 'startDate' && draftFilters.endDate
+                        ? parseIsoDate(draftFilters.endDate)
+                        : undefined}
+                      onValueChange={(_event, date) => {
+                        setDraftFilters(current => ({
+                          ...current,
+                          [datePickerTarget]: toIsoDate(date),
+                        }));
+                      }}
+                    />
+                    <Pressable
+                      onPress={() => setDatePickerTarget(null)}
+                      className="self-end px-4 pb-3"
+                      accessibilityRole="button"
+                    >
+                      <Text className="text-xs font-extrabold text-emerald-800">Done</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
+
+              {filterOptions.length ? (
+                <View>
+                  <Text className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                    {activeTab === 'dealers' ? 'Dealer status' : activeTab === 'billing' ? 'Payment status' : 'Loan status'}
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    {['', ...filterOptions].map(status => {
+                      const selected = draftFilters.status === status;
+                      return (
+                        <Pressable
+                          key={status || 'all-statuses'}
+                          onPress={() => setDraftFilters(current => ({ ...current, status }))}
+                          className={`rounded-full border px-3 py-2.5 ${selected ? 'border-primary bg-primary' : 'border-slate-200 bg-white'}`}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                        >
+                          <Text className={`text-xs font-semibold ${selected ? 'text-white' : 'text-slate-600'}`}>
+                            {status || 'All statuses'}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
+              {activeTab === 'billing' ? (
+                <View>
+                  <Text className="mb-2 text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                    Payment method
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    {['', ...PAYMENT_METHODS].map(method => {
+                      const selected = draftFilters.paymentMethod === method;
+                      return (
+                        <Pressable
+                          key={method || 'all-methods'}
+                          onPress={() => setDraftFilters(current => ({ ...current, paymentMethod: method }))}
+                          className={`rounded-full border px-3 py-2.5 ${selected ? 'border-primary bg-primary' : 'border-slate-200 bg-white'}`}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                        >
+                          <Text className={`text-xs font-semibold ${selected ? 'text-white' : 'text-slate-600'}`}>
+                            {method || 'All methods'}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+            </ScrollView>
+
+            <View className="flex-row gap-3 border-t border-[#F0E4C8] pt-4">
+              <Pressable
+                onPress={() => {
+                  clearFilters();
+                  setIsFilterOpen(false);
+                }}
+                className="flex-1 items-center rounded-xl border border-[#D8C99F] bg-white py-3"
+                accessibilityRole="button"
+              >
+                <Text className="text-sm font-bold text-slate-700">Clear</Text>
+              </Pressable>
+              <Pressable
+                onPress={applyFilters}
+                disabled={Boolean(draftFilters.startDate) !== Boolean(draftFilters.endDate)}
+                className="flex-[1.4] items-center rounded-xl bg-[#064A36] py-3 disabled:opacity-40"
+                accessibilityRole="button"
+              >
+                <Text className="text-sm font-extrabold text-white">Apply filters</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
       {isMenuOpen ? (
         <View className="absolute inset-0 z-30 flex-row">
           <Pressable
