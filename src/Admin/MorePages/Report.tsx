@@ -20,7 +20,7 @@ import { Alert } from '../../Components/AppAlert';
 import api from '../../api';
 import AdminStatCard from '../Components/AdminStatCard';
 import { printHtmlDocument } from '../Screens/nativePrint';
-import { strToU8, zipSync } from 'fflate';
+import { bytesToBase64, createXlsxBytes } from '../../utils/xlsxWorkbook';
 
 type ReportType =
   | 'all-loans'
@@ -288,57 +288,6 @@ const escapeHtml = (value: unknown): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const xmlEscape = (value: unknown): string => {
-  const entities: Record<string, string> = {
-    '<': '&lt;',
-    '>': '&gt;',
-    '&': '&amp;',
-    "'": '&apos;',
-    '"': '&quot;',
-  };
-  let escaped = '';
-  for (const character of String(value ?? '')) {
-    const code = character.charCodeAt(0);
-    if (code === 0 || (code >= 1 && code <= 8) || code === 11 || code === 12 || (code >= 14 && code <= 31)) {
-      continue;
-    }
-    escaped += entities[character] ?? character;
-  }
-  return escaped;
-};
-
-const excelColumn = (index: number): string => {
-  let number = index + 1;
-  let column = '';
-  while (number > 0) {
-    const remainder = (number - 1) % 26;
-    column = String.fromCharCode(65 + remainder) + column;
-    number = Math.floor((number - 1) / 26);
-  }
-  return column;
-};
-
-const excelCellXml = (value: unknown, reference: string): string => {
-  if (value == null || value === '') return `<c r="${reference}"/>`;
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return `<c r="${reference}"><v>${value}</v></c>`;
-  }
-  return `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
-};
-
-const excelWorksheet = (rows: unknown[][]): string => {
-  const rowXml = rows.map((row, rowIndex) => {
-    const cells = row.map((value, columnIndex) =>
-      excelCellXml(value, `${excelColumn(columnIndex)}${rowIndex + 1}`),
-    ).join('');
-    return `<row r="${rowIndex + 1}">${cells}</row>`;
-  }).join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-    <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-      <sheetData>${rowXml}</sheetData>
-    </worksheet>`;
-};
-
 const createExcelWorkbook = (
   config: ReportConfig,
   rows: ReportRecord[],
@@ -358,47 +307,7 @@ const createExcelWorkbook = (
         : value == null ? '' : String(value);
     })),
   ];
-  const files = {
-    '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-      <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-        <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-        <Default Extension="xml" ContentType="application/xml"/>
-        <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-        <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
-      </Types>`),
-    '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-      </Relationships>`),
-    'xl/workbook.xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-      <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
-        xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-        <sheets><sheet name="Report" sheetId="1" r:id="rId1"/></sheets>
-      </workbook>`),
-    'xl/_rels/workbook.xml.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-      </Relationships>`),
-    'xl/worksheets/sheet1.xml': strToU8(excelWorksheet(worksheetRows)),
-  };
-  return zipSync(files, { level: 6 });
-};
-
-const bytesToBase64 = (bytes: Uint8Array): string => {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  let encoded = '';
-  for (let index = 0; index < bytes.length; index += 3) {
-    const first = bytes[index];
-    const second = bytes[index + 1];
-    const third = bytes[index + 2];
-    encoded += alphabet[Math.floor(first / 4)];
-    encoded += alphabet[(first % 4) * 16 + Math.floor((second ?? 0) / 16)];
-    encoded += second === undefined
-      ? '='
-      : alphabet[(second % 16) * 4 + Math.floor((third ?? 0) / 64)];
-    encoded += third === undefined ? '=' : alphabet[third % 64];
-  }
-  return encoded;
+  return createXlsxBytes([{ name: 'Report', rows: worksheetRows }]);
 };
 
 const getErrorMessage = (error: unknown): string => {
