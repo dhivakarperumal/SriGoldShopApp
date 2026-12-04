@@ -174,6 +174,7 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
   const [error, setError] = useState('');
   const [openingDocumentId, setOpeningDocumentId] = useState<string | number | null>(null);
   const [activeTab, setActiveTab] = useState<CustomerDetailTab>('personal');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -343,6 +344,19 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
     created_at?: string;
     updated_at?: string;
   };
+  const detailTabs: {
+    id: CustomerDetailTab;
+    title: string;
+    count?: number;
+  }[] = [
+    { id: 'personal', title: 'Personal & Contact' },
+    { id: 'guarantor', title: 'Guarantor / Surety' },
+    { id: 'documents', title: 'KYC Documents', count: documents.length },
+    { id: 'loans', title: 'Loan History', count: loans.length },
+    { id: 'billing', title: 'Billing Orders', count: billingOrdersForCustomer.length },
+    { id: 'take-orders', title: 'Take Orders', count: takeOrdersForCustomer.length },
+  ];
+  const activeTabTitle = detailTabs.find(tab => tab.id === activeTab)?.title || 'Customer sections';
 
   return (
     <ScreenShell onBack={onBack} title="Customer Details">
@@ -392,41 +406,97 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
             </Pressable>
           </View>
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2"
-          className="flex-none"
-        >
-          {([
-            ['personal', `Personal & Contact`],
-            ['guarantor', 'Guarantor / Surety'],
-            ['documents', `KYC Documents (${documents.length})`],
-            ['loans', `Loan History (${loans.length})`],
-            ['billing', `Billing Orders (${billingOrdersForCustomer.length})`],
-            ['take-orders', `Take Orders (${takeOrdersForCustomer.length})`],
-          ] as [CustomerDetailTab, string][]).map(([tab, label]) => (
-            <Pressable
-              key={tab}
-              onPress={() => setActiveTab(tab)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activeTab === tab }}
-              className={`rounded-xl border px-3.5 py-3 ${
-                activeTab === tab
-                  ? 'border-primary bg-primary'
-                  : 'border-slate-200 bg-white'
-              }`}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  activeTab === tab ? 'text-white' : 'text-slate-600'
-                }`}
-              >
-                {label}
+        <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <Pressable
+            onPress={() => setIsSidebarOpen(open => !open)}
+            accessibilityRole="button"
+            accessibilityLabel={`${isSidebarOpen ? 'Collapse' : 'Expand'} customer sections`}
+            accessibilityState={{ expanded: isSidebarOpen }}
+            className="flex-row items-center px-4 py-3.5"
+          >
+            <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-emerald-50">
+              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M4 6h16M4 12h16M4 18h16"
+                  stroke="#004D40"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                />
+              </Svg>
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                Customer sections
               </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+              <Text className="mt-0.5 text-sm font-extrabold text-slate-900">
+                {activeTabTitle}
+              </Text>
+            </View>
+            <View className="flex-row items-center rounded-full bg-slate-100 px-3 py-1.5">
+              <Text className="mr-1.5 text-[10px] font-bold text-slate-600">
+                {isSidebarOpen ? 'Hide menu' : 'Open menu'}
+              </Text>
+              <Svg
+                width={14}
+                height={14}
+                viewBox="0 0 24 24"
+                fill="none"
+                style={{ transform: [{ rotate: isSidebarOpen ? '180deg' : '0deg' }] }}
+              >
+                <Path
+                  d="m6 9 6 6 6-6"
+                  stroke="#475569"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
+          </Pressable>
+          {isSidebarOpen ? (
+            <View className="gap-1 border-t border-slate-100 p-2">
+              {detailTabs.map((tab, index) => {
+                const selected = activeTab === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => setActiveTab(tab.id)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    className={`flex-row items-center rounded-xl px-3 py-3 ${
+                      selected ? 'bg-emerald-50' : 'bg-white active:bg-slate-50'
+                    }`}
+                  >
+                    <View
+                      className={`mr-3 h-8 w-8 items-center justify-center rounded-lg ${
+                        selected ? 'bg-primary' : 'bg-slate-100'
+                      }`}
+                    >
+                      <Text className={`text-xs font-extrabold ${selected ? 'text-white' : 'text-slate-500'}`}>
+                        {String(index + 1).padStart(2, '0')}
+                      </Text>
+                    </View>
+                    <Text className={`flex-1 text-sm font-bold ${selected ? 'text-primary' : 'text-slate-700'}`}>
+                      {tab.title}
+                    </Text>
+                    {tab.count !== undefined ? (
+                      <Text
+                        className={`min-w-7 rounded-full px-2 py-1 text-center text-[10px] font-extrabold ${
+                          selected ? 'bg-primary text-white' : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {tab.count}
+                      </Text>
+                    ) : null}
+                    {selected ? (
+                      <View className="ml-2 h-2 w-2 rounded-full bg-primary" />
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
 
         {activeTab === 'personal' ? (
         <DetailSection title="Personal & contact details">
