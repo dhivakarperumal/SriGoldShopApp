@@ -28,7 +28,7 @@ import {
 } from '../MorePages/receiptSettings';
 import { createBillPrintHtml } from './billPrint';
 import { printHtmlDocument } from './nativePrint';
-import { BILL_IMPORT_HEADERS, getBillImportEntries } from './billingImport';
+import { getBillImportEntries, getBillImportRowsFromExport } from './billingImport';
 import { base64ToBytes, bytesToBase64, createXlsxBytes, readXlsxRows } from '../../utils/xlsxWorkbook';
 
 type RecordValue = Record<string, unknown>;
@@ -673,7 +673,7 @@ export default function Billing({
         { name: 'Customers', rows: customerRows },
         { name: 'Products', rows: productRows },
         { name: 'Exchanges', rows: exchangeRows },
-        { name: 'Bill Import Template', rows: [BILL_IMPORT_HEADERS] },
+        { name: 'Bill Import Template', rows: getBillImportRowsFromExport(billRows) },
       ]);
       const today = new Date().toLocaleDateString('en-CA');
       const filename = `billing-export-${today}.xlsx`;
@@ -752,7 +752,11 @@ export default function Billing({
         throw new Error('The Excel file must be smaller than 10 MB.');
       }
       const fileBase64 = await RNFS.readFile(localImportPath, 'base64');
-      const rows = readXlsxRows(base64ToBytes(fileBase64), 'Bill Import Template');
+      const workbookBytes = base64ToBytes(fileBase64);
+      let rows = readXlsxRows(workbookBytes, 'Bill Import Template');
+      if (!rows.slice(1).some(row => row.some(value => value.trim() !== ''))) {
+        rows = getBillImportRowsFromExport(readXlsxRows(workbookBytes, 'Bills'));
+      }
       const entries = getBillImportEntries(rows, catalog);
       const confirmed = await new Promise<boolean>(resolve => {
         Alert.alert(

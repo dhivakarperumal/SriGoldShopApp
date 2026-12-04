@@ -26,6 +26,87 @@ export type BillingImportEntry = {
   payload: BillingImportPayload;
 };
 
+export function getBillImportRowsFromExport(rows: unknown[][]): string[][] {
+  if (!rows.length) throw new Error('The billing export does not contain a Bills worksheet.');
+  const headers = rows[0].map(value => String(value ?? '').trim().toLowerCase());
+  const columnIndexes = new Map(headers.map((header, index) => [header, index]));
+  const requiredHeaders = [
+    'Payment Type',
+    'Payment Method',
+    'Subtotal',
+    'Discount Amount',
+    'GST Amount',
+    'Customers JSON',
+    'Products JSON',
+    'Exchanges JSON',
+  ];
+  const missingHeaders = requiredHeaders.filter(header => !columnIndexes.has(header.toLowerCase()));
+  if (missingHeaders.length) {
+    throw new Error(`This workbook is not a supported billing export. Missing columns: ${missingHeaders.join(', ')}.`);
+  }
+
+  const getCell = (row: unknown[], header: string) =>
+    String(row[columnIndexes.get(header.toLowerCase()) ?? -1] ?? '');
+  const parseArray = (value: string, field: string, rowNumber: number): Record<string, unknown>[] => {
+    if (!value.trim()) return [];
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (!Array.isArray(parsed)) throw new Error();
+      return parsed.filter((item): item is Record<string, unknown> =>
+        typeof item === 'object' && item !== null && !Array.isArray(item),
+      );
+    } catch {
+      throw new Error(`Billing export row ${rowNumber}: ${field} must contain a JSON array.`);
+    }
+  };
+  const templateRows: string[][] = [BILL_IMPORT_HEADERS];
+  const acceptedMethods = new Set(PAYMENT_METHODS.map(method => method.toLowerCase()));
+
+  rows.slice(1).forEach((row, index) => {
+    if (row.every(value => String(value ?? '').trim() === '')) return;
+    const rowNumber = index + 2;
+    const customers = parseArray(getCell(row, 'Customers JSON'), 'Customers JSON', rowNumber);
+    const products = parseArray(getCell(row, 'Products JSON'), 'Products JSON', rowNumber);
+    const exchanges = parseArray(getCell(row, 'Exchanges JSON'), 'Exchanges JSON', rowNumber);
+    const customer = customers[0] ?? {};
+    const productIds = products
+      .map(product => product.product_id ?? product.id)
+      .filter(value => value != null && String(value).trim() !== '')
+      .map(String)
+      .join(', ');
+    const subtotal = Number(getCell(row, 'Subtotal')) || 0;
+    const discount = Number(getCell(row, 'Discount Amount')) || 0;
+    const gstAmount = Number(getCell(row, 'GST Amount')) || 0;
+    const exchangeCredit = exchanges.reduce(
+      (total, exchange) => total + (Number(exchange.credit_amount) || 0),
+      0,
+    );
+    const taxableAmount = Math.max(0, subtotal - discount - exchangeCredit);
+    const gstRate = taxableAmount > 0
+      ? String(Math.round((gstAmount / taxableAmount) * 10000) / 100)
+      : '0';
+    const paymentMethodText = getCell(row, 'Payment Method').trim();
+    const paymentMethod = acceptedMethods.has(paymentMethodText.toLowerCase())
+      ? paymentMethodText
+      : 'Cash';
+
+    templateRows.push([
+      String(customer.name ?? ''),
+      String(customer.phone ?? ''),
+      String(customer.email ?? ''),
+      String(customer.address ?? ''),
+      productIds,
+      getCell(row, 'Payment Type') || 'FULL_PAYMENT',
+      paymentMethod,
+      gstRate,
+      getCell(row, 'Discount Amount') || '0',
+      JSON.stringify(exchanges),
+    ]);
+  });
+
+  return templateRows;
+}
+
 type CatalogProduct = {
   id: string | number;
   status?: string;
