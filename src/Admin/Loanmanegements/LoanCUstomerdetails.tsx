@@ -283,7 +283,11 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
 
   if (loading) {
     return (
-      <ScreenShell onBack={onBack} title="Customer Details">
+      <ScreenShell
+        onBack={onBack}
+        title="Customer Details"
+        onMenuPress={() => setIsSidebarOpen(true)}
+      >
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color="#004D40" />
           <Text className="mt-3 text-sm text-slate-500">Loading customer details…</Text>
@@ -356,7 +360,6 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
     { id: 'billing', title: 'Billing Orders', count: billingOrdersForCustomer.length },
     { id: 'take-orders', title: 'Take Orders', count: takeOrdersForCustomer.length },
   ];
-  const activeTabTitle = detailTabs.find(tab => tab.id === activeTab)?.title || 'Customer sections';
 
   return (
     <ScreenShell onBack={onBack} title="Customer Details">
@@ -407,34 +410,6 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
             </Pressable>
           </View>
         </View>
-        <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <Pressable
-            onPress={() => setIsSidebarOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Open customer sections sidebar"
-            className="flex-row items-center px-4 py-3.5"
-          >
-            <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-emerald-50">
-              <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-                <Path
-                  d="M4 6h16M4 12h16M4 18h16"
-                  stroke="#004D40"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                />
-              </Svg>
-            </View>
-            <View className="min-w-0 flex-1">
-              <Text className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                Customer sections
-              </Text>
-              <Text className="mt-0.5 text-sm font-extrabold text-slate-900">
-                {activeTabTitle}
-              </Text>
-            </View>
-          </Pressable>
-        </View>
-
         {activeTab === 'personal' ? (
         <DetailSection title="Personal & contact details">
           <Detail label="Full name" value={customer.full_name} />
@@ -717,10 +692,12 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
 function ScreenShell({
   onBack,
   title,
+  onMenuPress,
   children,
 }: {
   onBack: () => void;
   title: string;
+  onMenuPress?: () => void;
   children: React.ReactNode;
 }) {
   return (
@@ -734,7 +711,24 @@ function ScreenShell({
         >
           <Text className="text-xl font-bold text-white">‹</Text>
         </Pressable>
-        <Text className="text-base font-extrabold text-white">{title}</Text>
+        <Text className="flex-1 text-base font-extrabold text-white">{title}</Text>
+        {onMenuPress ? (
+          <Pressable
+            onPress={onMenuPress}
+            accessibilityRole="button"
+            accessibilityLabel="Open customer sections sidebar"
+            className="h-10 w-10 items-center justify-center rounded-xl bg-emerald-900/40"
+          >
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M4 6h16M4 12h16M4 18h16"
+                stroke="#FFFFFF"
+                strokeWidth={2}
+                strokeLinecap="round"
+              />
+            </Svg>
+          </Pressable>
+        ) : null}
       </View>
       <SafeAreaView className="flex-1" edges={['bottom', 'left', 'right']}>
         {children}
