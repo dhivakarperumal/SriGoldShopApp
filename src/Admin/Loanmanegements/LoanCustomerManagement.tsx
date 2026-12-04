@@ -204,9 +204,9 @@ function LoanCustomerManagement({
           </Svg>
         </Pressable>
       </View>
-      <SafeAreaView className="flex-1" edges={['bottom', 'left', 'right']}>
+      <SafeAreaView className="flex-1" edges={['left', 'right']}>
         <ScrollView
-          contentContainerClassName="gap-4 px-4 pb-28 pt-4"
+          contentContainerClassName="gap-4 px-4 pb-16 pt-4"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadCustomers(true)} tintColor="#004D40" />}
           keyboardShouldPersistTaps="handled"
         >
