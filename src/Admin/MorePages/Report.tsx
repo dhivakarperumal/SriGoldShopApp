@@ -10,9 +10,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import RNFS from 'react-native-fs';
+import FileShare from 'react-native-share';
 import { Alert } from '../../Components/AppAlert';
 import api from '../../api';
 import { printHtmlDocument } from '../Screens/nativePrint';
+import { strToU8, zipSync } from 'fflate';
 
 type ReportType =
   | 'all-loans'
@@ -244,8 +247,118 @@ const escapeHtml = (value: unknown): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const toCsvCell = (value: unknown): string =>
-  `"${String(value ?? '').replace(/"/g, '""')}"`;
+const xmlEscape = (value: unknown): string => {
+  const entities: Record<string, string> = {
+    '<': '&lt;',
+    '>': '&gt;',
+    '&': '&amp;',
+    "'": '&apos;',
+    '"': '&quot;',
+  };
+  let escaped = '';
+  for (const character of String(value ?? '')) {
+    const code = character.charCodeAt(0);
+    if (code === 0 || (code >= 1 && code <= 8) || code === 11 || code === 12 || (code >= 14 && code <= 31)) {
+      continue;
+    }
+    escaped += entities[character] ?? character;
+  }
+  return escaped;
+};
+
+const excelColumn = (index: number): string => {
+  let number = index + 1;
+  let column = '';
+  while (number > 0) {
+    const remainder = (number - 1) % 26;
+    column = String.fromCharCode(65 + remainder) + column;
+    number = Math.floor((number - 1) / 26);
+  }
+  return column;
+};
+
+const excelCellXml = (value: unknown, reference: string): string => {
+  if (value == null || value === '') return `<c r="${reference}"/>`;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return `<c r="${reference}"><v>${value}</v></c>`;
+  }
+  return `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(value)}</t></is></c>`;
+};
+
+const excelWorksheet = (rows: unknown[][]): string => {
+  const rowXml = rows.map((row, rowIndex) => {
+    const cells = row.map((value, columnIndex) =>
+      excelCellXml(value, `${excelColumn(columnIndex)}${rowIndex + 1}`),
+    ).join('');
+    return `<row r="${rowIndex + 1}">${cells}</row>`;
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+      <sheetData>${rowXml}</sheetData>
+    </worksheet>`;
+};
+
+const createExcelWorkbook = (
+  config: ReportConfig,
+  rows: ReportRecord[],
+  summary: Record<string, number>,
+  companyName?: string,
+): Uint8Array => {
+  const worksheetRows: unknown[][] = [
+    [companyName || 'Gold Shop', config.title],
+    ['Summary Metric', 'Value'],
+    ...config.metrics.map(metric => [metric.label, numberValue(summary[metric.key])]),
+    [],
+    config.columns.map(column => column.label),
+    ...rows.map(row => config.columns.map(column => {
+      const value = recordValue(row, column.key);
+      return column.type === 'currency' || column.type === 'count'
+        ? numberValue(value)
+        : value == null ? '' : String(value);
+    })),
+  ];
+  const files = {
+    '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+        <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+        <Default Extension="xml" ContentType="application/xml"/>
+        <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+        <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+      </Types>`),
+    '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+      </Relationships>`),
+    'xl/workbook.xml': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+        xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+        <sheets><sheet name="Report" sheetId="1" r:id="rId1"/></sheets>
+      </workbook>`),
+    'xl/_rels/workbook.xml.rels': strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+      </Relationships>`),
+    'xl/worksheets/sheet1.xml': strToU8(excelWorksheet(worksheetRows)),
+  };
+  return zipSync(files, { level: 6 });
+};
+
+const bytesToBase64 = (bytes: Uint8Array): string => {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let encoded = '';
+  for (let index = 0; index < bytes.length; index += 3) {
+    const first = bytes[index];
+    const second = bytes[index + 1];
+    const third = bytes[index + 2];
+    encoded += alphabet[Math.floor(first / 4)];
+    encoded += alphabet[(first % 4) * 16 + Math.floor((second ?? 0) / 16)];
+    encoded += second === undefined
+      ? '='
+      : alphabet[(second % 16) * 4 + Math.floor((third ?? 0) / 64)];
+    encoded += third === undefined ? '=' : alphabet[third % 64];
+  }
+  return encoded;
+};
 
 const getErrorMessage = (error: unknown): string => {
   if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
@@ -357,23 +470,26 @@ function Report({ onBack }: Props) {
     ].join('\n');
   }, [config, filters.endDate, filters.startDate]);
 
-  const exportCsv = async () => {
+  const exportExcel = async () => {
     if (!report || loading || exporting) return;
     setExporting(true);
     try {
       const { rows, data } = await loadAllRows();
-      const csv = [
-        [data.companyName || 'Gold Shop', config.title].map(toCsvCell).join(','),
-        '',
-        config.columns.map(column => toCsvCell(column.label)).join(','),
-        ...rows.map(row =>
-          config.columns.map(column => toCsvCell(formatValue(recordValue(row, column.key), column.type))).join(','),
-        ),
-      ].join('\n');
-      await Share.share({ title: `${config.title} CSV`, message: csv });
+      const filename = `${activeTab}-report-${Date.now()}.xlsx`;
+      const filePath = `${RNFS.CachesDirectoryPath}/${filename}`;
+      const workbook = createExcelWorkbook(config, rows, data.summary, data.companyName);
+      await RNFS.writeFile(filePath, bytesToBase64(workbook), 'base64');
+      await FileShare.open({
+        title: `Share ${config.title} Excel report`,
+        subject: `${data.companyName || 'Gold Shop'} — ${config.title}`,
+        url: `file://${filePath}`,
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        filename,
+        useInternalStorage: true,
+      });
     } catch (exportError) {
-      console.error('Could not share report CSV:', exportError);
-      Alert.alert('Export failed', getErrorMessage(exportError));
+      console.error('Could not share Excel report:', exportError);
+      Alert.alert('Excel sharing failed', getErrorMessage(exportError));
     } finally {
       setExporting(false);
     }
@@ -607,7 +723,7 @@ function Report({ onBack }: Props) {
 
         <View className="flex-row gap-2">
           <ActionButton label="PDF / Print" onPress={exportPdf} disabled={!report || loading || exporting} />
-          <ActionButton label={exporting ? 'Preparing…' : 'Share CSV'} onPress={exportCsv} disabled={!report || loading || exporting} />
+          <ActionButton label={exporting ? 'Preparing…' : 'Share Excel'} onPress={exportExcel} disabled={!report || loading || exporting} />
         </View>
 
         {error ? (
