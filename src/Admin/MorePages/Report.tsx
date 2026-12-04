@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,189 +7,455 @@ import {
   Share,
   StatusBar,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Alert } from '../../Components/AppAlert';
-import type { ReactNode } from 'react';
 import api from '../../api';
-import AdminStatCard from '../Components/AdminStatCard';
+import { printHtmlDocument } from '../Screens/nativePrint';
 
-type DatePreset = 'all' | 'month' | 'week';
+type ReportType =
+  | 'all-loans'
+  | 'active-loans'
+  | 'pending-loans'
+  | 'overdue-loans'
+  | 'billing'
+  | 'dealers'
+  | 'completed-loans';
+type ValueType = 'count' | 'currency' | 'date';
+type ReportRecord = Record<string, unknown>;
 
-type DashboardStat = {
-  id?: string;
-  label?: string;
-  value?: string | number;
-  trend?: string;
+type Metric = { key: string; label: string; type: 'count' | 'currency' };
+type Column = { key: string; label: string; type?: ValueType };
+type ReportConfig = {
+  title: string;
+  description: string;
+  metrics: Metric[];
+  columns: Column[];
+};
+type ReportResponse = {
+  rows: ReportRecord[];
+  summary: Record<string, number>;
+  pagination: { page: number; limit: number; total: number; totalPages: number };
+  companyName?: string;
+};
+type Filters = {
+  search: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  paymentMethod: string;
+};
+type Props = { onBack: () => void };
+
+const PAGE_SIZE = 25;
+const INITIAL_FILTERS: Filters = {
+  search: '',
+  startDate: '',
+  endDate: '',
+  status: '',
+  paymentMethod: '',
 };
 
-type DashboardRecord = Record<string, unknown>;
-
-type DashboardResponse = {
-  stats?: DashboardStat[];
-  totalLoansCount?: number;
-  loanStatusCounts?: Record<string, number>;
-  revenueTrends?: DashboardRecord[];
-  recentLoans?: DashboardRecord[];
-  topProducts?: DashboardRecord[];
-};
-
-type Props = {
-  onBack: () => void;
-};
-
-const DATE_RANGES: { value: DatePreset; label: string }[] = [
-  { value: 'all', label: 'All time' },
-  { value: 'month', label: 'This month' },
-  { value: 'week', label: 'This week' },
+const TABS: { id: ReportType; label: string }[] = [
+  { id: 'all-loans', label: 'All Loans' },
+  { id: 'active-loans', label: 'Active Loans' },
+  { id: 'pending-loans', label: 'Pending Loans' },
+  { id: 'overdue-loans', label: 'Overdue Loans' },
+  { id: 'billing', label: 'Billing' },
+  { id: 'dealers', label: 'Dealers' },
+  { id: 'completed-loans', label: 'Completed' },
 ];
 
-const STAT_CARDS = [
-  { id: 'total_customers', fallbackLabel: 'Total customers', icon: 'users', tone: 'green' },
-  { id: 'active_gold_loans', fallbackLabel: 'Active gold loans', icon: 'loan', tone: 'blue' },
-  { id: 'total_products', fallbackLabel: 'Total products', icon: 'box', tone: 'purple' },
-  { id: 'gold_stock_value', fallbackLabel: 'Gold stock value', icon: 'gold', tone: 'wine' },
-] as const;
+const LOAN_COLUMNS: Column[] = [
+  { key: 'loan_number', label: 'Loan ID' },
+  { key: 'customer_name', label: 'Customer' },
+  { key: 'customer_mobile', label: 'Mobile' },
+  { key: 'loan_date', label: 'Loan Date', type: 'date' },
+  { key: 'principal_amount', label: 'Loan Amount', type: 'currency' },
+  { key: 'interest_amount', label: 'Interest', type: 'currency' },
+  { key: 'paid_amount', label: 'Paid', type: 'currency' },
+  { key: 'loan_status', label: 'Status' },
+];
 
-const DISPLAYED_STATUSES = [
-  { label: 'Active', color: '#059669' },
-  { label: 'Processing', color: '#D97706' },
-  { label: 'Pending', color: '#0284C7' },
-  { label: 'Overdue', color: '#E11D48' },
-] as const;
+const REPORTS: Record<ReportType, ReportConfig> = {
+  'all-loans': {
+    title: 'All Loans',
+    description: 'Loan balances and recorded customer collections.',
+    metrics: [
+      { key: 'loan_count', label: 'Total Loans', type: 'count' },
+      { key: 'loan_amount', label: 'Total Loan Amount', type: 'currency' },
+      { key: 'paid_amount', label: 'Total Collected', type: 'currency' },
+      { key: 'outstanding_amount', label: 'Outstanding', type: 'currency' },
+    ],
+    columns: LOAN_COLUMNS,
+  },
+  'active-loans': {
+    title: 'Active Loans',
+    description: 'Currently active loans with recorded repayments.',
+    metrics: [
+      { key: 'loan_count', label: 'Active Loan Count', type: 'count' },
+      { key: 'loan_amount', label: 'Active Loan Amount', type: 'currency' },
+      { key: 'outstanding_amount', label: 'Outstanding Balance', type: 'currency' },
+      { key: 'paid_amount', label: 'Total Collection', type: 'currency' },
+    ],
+    columns: LOAN_COLUMNS,
+  },
+  'pending-loans': {
+    title: 'Pending Loans',
+    description: 'Applications in pending or processing states.',
+    metrics: [
+      { key: 'loan_count', label: 'Pending Loan Count', type: 'count' },
+      { key: 'loan_amount', label: 'Pending Loan Amount', type: 'currency' },
+    ],
+    columns: [
+      { key: 'loan_number', label: 'Loan ID' },
+      { key: 'customer_name', label: 'Customer' },
+      { key: 'customer_mobile', label: 'Mobile' },
+      { key: 'loan_date', label: 'Application Date', type: 'date' },
+      { key: 'principal_amount', label: 'Loan Amount', type: 'currency' },
+      { key: 'loan_status', label: 'Approval Status' },
+    ],
+  },
+  'overdue-loans': {
+    title: 'Overdue Loans',
+    description: 'Outstanding loans past their recorded maturity date.',
+    metrics: [
+      { key: 'loan_count', label: 'Overdue Loan Count', type: 'count' },
+      { key: 'outstanding_amount', label: 'Overdue Amount', type: 'currency' },
+    ],
+    columns: [
+      { key: 'customer_name', label: 'Customer' },
+      { key: 'customer_mobile', label: 'Mobile' },
+      { key: 'loan_number', label: 'Loan ID' },
+      { key: 'due_date', label: 'Due Date', type: 'date' },
+      { key: 'overdue_days', label: 'Overdue Days', type: 'count' },
+      { key: 'outstanding_amount', label: 'Outstanding', type: 'currency' },
+      { key: 'last_payment_date', label: 'Last Payment', type: 'date' },
+    ],
+  },
+  billing: {
+    title: 'Billing Reports',
+    description: 'Payment transactions, refunds, and unpaid bill balances.',
+    metrics: [
+      { key: 'bill_count', label: 'Total Bills', type: 'count' },
+      { key: 'billing_amount', label: 'Billing Amount', type: 'currency' },
+      { key: 'payments_received', label: 'Payments Received', type: 'currency' },
+      { key: 'pending_payments', label: 'Pending Payments', type: 'currency' },
+    ],
+    columns: [
+      { key: 'bill_number', label: 'Bill Number' },
+      { key: 'customer_name', label: 'Customer' },
+      { key: 'customer_mobile', label: 'Mobile' },
+      { key: 'report_date', label: 'Date', type: 'date' },
+      { key: 'payment_method', label: 'Method' },
+      { key: 'payment_amount', label: 'Payment', type: 'currency' },
+      { key: 'payment_status', label: 'Status' },
+      { key: 'total_amount', label: 'Bill Total', type: 'currency' },
+      { key: 'balance_due', label: 'Balance Due', type: 'currency' },
+    ],
+  },
+  dealers: {
+    title: 'Dealer Reports',
+    description: 'Dealer account balances, purchases, and overdue invoices.',
+    metrics: [
+      { key: 'dealer_count', label: 'Total Dealers', type: 'count' },
+      { key: 'active_count', label: 'Active Dealers', type: 'count' },
+      { key: 'payable_balance', label: 'Total Payables', type: 'currency' },
+      { key: 'overdue_amount', label: 'Overdue Invoices', type: 'currency' },
+    ],
+    columns: [
+      { key: 'dealer_code', label: 'Dealer Code' },
+      { key: 'name', label: 'Dealer Name' },
+      { key: 'category_name', label: 'Category' },
+      { key: 'contact_person', label: 'Contact' },
+      { key: 'phone', label: 'Phone' },
+      { key: 'status', label: 'Status' },
+      { key: 'payable_balance', label: 'Payable', type: 'currency' },
+      { key: 'purchase_count', label: 'Invoices', type: 'count' },
+      { key: 'purchase_total', label: 'Purchases', type: 'currency' },
+      { key: 'payment_total', label: 'Payments', type: 'currency' },
+      { key: 'outstanding_amount', label: 'Outstanding', type: 'currency' },
+      { key: 'overdue_amount', label: 'Overdue', type: 'currency' },
+    ],
+  },
+  'completed-loans': {
+    title: 'Completed Loans',
+    description: 'Loans settled through the gold-release workflow.',
+    metrics: [
+      { key: 'loan_count', label: 'Completed Loans', type: 'count' },
+      { key: 'loan_amount', label: 'Original Loan Amount', type: 'currency' },
+      { key: 'interest_amount', label: 'Interest Collected', type: 'currency' },
+      { key: 'paid_amount', label: 'Amount Recovered', type: 'currency' },
+    ],
+    columns: [
+      { key: 'loan_number', label: 'Loan ID' },
+      { key: 'customer_name', label: 'Customer' },
+      { key: 'loan_date', label: 'Loan Date', type: 'date' },
+      { key: 'principal_amount', label: 'Original Amount', type: 'currency' },
+      { key: 'interest_amount', label: 'Interest', type: 'currency' },
+      { key: 'paid_amount', label: 'Total Paid', type: 'currency' },
+      { key: 'completion_date', label: 'Completed', type: 'date' },
+      { key: 'final_status', label: 'Status' },
+    ],
+  },
+};
 
-const getNumber = (value: unknown): number => {
+const FILTER_OPTIONS: Record<string, string[]> = {
+  loans: ['Active', 'Pending', 'Processing', 'Suspended', 'Inactive', 'Completed'],
+  dealers: ['Active', 'Inactive', 'On Hold'],
+  billing: ['Received', 'Refunded', 'Pending'],
+};
+const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Other'];
+
+const numberValue = (value: unknown): number => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
 const formatCurrency = (value: unknown): string =>
-  `₹${getNumber(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  `₹${numberValue(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-const getText = (record: DashboardRecord, keys: string[], fallback = '—'): string => {
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === 'string' || typeof value === 'number') {
-      return String(value);
-    }
+const formatValue = (value: unknown, type?: ValueType): string => {
+  if (value == null || value === '') return '—';
+  if (type === 'currency') return formatCurrency(value);
+  if (type === 'date') {
+    const date = new Date(String(value));
+    return Number.isNaN(date.getTime()) ? String(value).slice(0, 10) : date.toLocaleDateString('en-IN');
   }
-  return fallback;
+  if (typeof value === 'number') return value.toLocaleString('en-IN');
+  return String(value);
 };
 
+const recordValue = (record: ReportRecord, key: string): unknown => {
+  if (key === 'shop') return record.shop ?? '—';
+  if (key === 'loan') return record.loan ?? record.loan_number ?? '—';
+  if (key === 'final_status') {
+    return record.release_status === 'Released' ? 'Completed' : record.loan_status;
+  }
+  return record[key];
+};
+
+const escapeHtml = (value: unknown): string =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const toCsvCell = (value: unknown): string =>
+  `"${String(value ?? '').replace(/"/g, '""')}"`;
+
 const getErrorMessage = (error: unknown): string => {
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'message' in error &&
-    typeof error.message === 'string'
-  ) {
+  if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
     return error.message;
   }
-  return 'Could not load report data. Please try again.';
+  return 'Reports could not be loaded. Please try again.';
 };
 
 function Report({ onBack }: Props) {
-  const [datePreset, setDatePreset] = useState<DatePreset>('all');
-  const [reportsData, setReportsData] = useState<DashboardResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<ReportType>('all-loans');
+  const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
+  const [page, setPage] = useState(1);
+  const [report, setReport] = useState<ReportResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
-  const hasLoadedReports = useRef(false);
+  const [exporting, setExporting] = useState(false);
+  const config = REPORTS[activeTab];
+
+  const requestParams = useMemo(() => {
+    const dateRangeValid = Boolean(filters.startDate && filters.endDate);
+    return {
+      type: activeTab,
+      page,
+      limit: PAGE_SIZE,
+      search: filters.search.trim(),
+      startDate: dateRangeValid ? filters.startDate : '',
+      endDate: dateRangeValid ? filters.endDate : '',
+      status: filters.status,
+      paymentMethod: filters.paymentMethod,
+    };
+  }, [activeTab, filters, page]);
 
   useEffect(() => {
     const controller = new AbortController();
-    let isCurrentRequest = true;
-
-    const fetchReports = async () => {
-      if (!hasLoadedReports.current) setIsLoading(true);
+    const timeout = setTimeout(async () => {
+      setLoading(true);
       setError('');
       try {
-        const { data } = await api.get<DashboardResponse>('/dashboard', {
-          params: { datePreset },
+        const { data } = await api.get<ReportResponse>('/reports', {
+          params: requestParams,
           signal: controller.signal,
         });
-        if (!data || !Array.isArray(data.stats)) {
-          throw new Error('The server returned invalid report data.');
+        if (!Array.isArray(data.rows) || !data.summary || !data.pagination) {
+          throw new Error('The reports service returned an invalid response.');
         }
-        if (isCurrentRequest) {
-          setReportsData(data);
-          hasLoadedReports.current = true;
-        }
-      } catch (fetchError) {
-        if (!isCurrentRequest || (fetchError instanceof Error && fetchError.name === 'CanceledError')) {
-          return;
-        }
-        console.error('Failed to load report data:', fetchError);
-        setError(getErrorMessage(fetchError));
+        setReport(data);
+      } catch (requestError) {
+        if (controller.signal.aborted) return;
+        console.error('Could not load reports:', requestError);
+        setError(getErrorMessage(requestError));
       } finally {
-        if (isCurrentRequest) {
-          setIsLoading(false);
-          setIsRefreshing(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          setRefreshing(false);
         }
       }
-    };
-
-    fetchReports();
+    }, 200);
     return () => {
-      isCurrentRequest = false;
+      clearTimeout(timeout);
       controller.abort();
     };
-  }, [datePreset, retryKey]);
+  }, [requestParams, retryKey]);
 
-  const statsById = useMemo(
-    () => new Map((reportsData?.stats ?? []).map(stat => [stat.id, stat])),
-    [reportsData?.stats],
-  );
-  const trends = reportsData?.revenueTrends ?? [];
-  const largestRevenue = Math.max(1, ...trends.map(item => getNumber(item.revenue)));
-  const loanStatuses = reportsData?.loanStatusCounts ?? {};
-  const loans = reportsData?.recentLoans ?? [];
-  const products = reportsData?.topProducts ?? [];
+  const updateFilter = (key: keyof Filters, value: string) => {
+    setPage(1);
+    setFilters(current => ({ ...current, [key]: value }));
+  };
 
-  const handleRefresh = useCallback(() => {
-    setIsRefreshing(true);
-    setRetryKey(key => key + 1);
-  }, []);
+  const changeTab = (tab: ReportType) => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    setPage(1);
+    setFilters(current => ({ ...current, status: '', paymentMethod: '' }));
+  };
 
-  const handleShare = async () => {
-    if (!reportsData) return;
-    const summary = [
-      'Gold Shop Report',
-      DATE_RANGES.find(range => range.value === datePreset)?.label ?? datePreset,
-      ...(reportsData.stats ?? []).map(
-        stat => `${stat.label || 'Metric'}: ${stat.value ?? '—'}`,
-      ),
-      `Total loans: ${reportsData.totalLoansCount ?? 0}`,
+  const clearFilters = () => {
+    setFilters(INITIAL_FILTERS);
+    setPage(1);
+  };
+
+  const loadAllRows = useCallback(async () => {
+    const first = await api.get<ReportResponse>('/reports', {
+      params: { ...requestParams, page: 1, limit: 100 },
+    });
+    const allRows = [...first.data.rows];
+    const totalPages = Math.max(1, Number(first.data.pagination?.totalPages) || 1);
+    for (let currentPage = 2; currentPage <= totalPages; currentPage += 1) {
+      const { data } = await api.get<ReportResponse>('/reports', {
+        params: { ...requestParams, page: currentPage, limit: 100 },
+      });
+      allRows.push(...data.rows);
+    }
+    return { rows: allRows, data: first.data };
+  }, [requestParams]);
+
+  const summaryText = useCallback((data: ReportResponse) => {
+    const dateRange = filters.startDate && filters.endDate
+      ? `${filters.startDate} to ${filters.endDate}`
+      : 'All dates';
+    return [
+      `${data.companyName || 'Gold Shop'} — ${config.title}`,
+      `Date range: ${dateRange}`,
+      ...config.metrics.map(metric => {
+        const value = data.summary[metric.key] ?? 0;
+        return `${metric.label}: ${metric.type === 'currency' ? formatCurrency(value) : numberValue(value).toLocaleString('en-IN')}`;
+      }),
     ].join('\n');
+  }, [config, filters.endDate, filters.startDate]);
+
+  const exportCsv = async () => {
+    if (!report || loading || exporting) return;
+    setExporting(true);
     try {
-      await Share.share({ title: 'Gold Shop Report', message: summary });
-    } catch (shareError) {
-      console.error('Failed to share report:', shareError);
-      Alert.alert('Share failed', 'Could not share the report.');
+      const { rows, data } = await loadAllRows();
+      const csv = [
+        [data.companyName || 'Gold Shop', config.title].map(toCsvCell).join(','),
+        '',
+        config.columns.map(column => toCsvCell(column.label)).join(','),
+        ...rows.map(row =>
+          config.columns.map(column => toCsvCell(formatValue(recordValue(row, column.key), column.type))).join(','),
+        ),
+      ].join('\n');
+      await Share.share({ title: `${config.title} CSV`, message: csv });
+    } catch (exportError) {
+      console.error('Could not share report CSV:', exportError);
+      Alert.alert('Export failed', getErrorMessage(exportError));
+    } finally {
+      setExporting(false);
     }
   };
+
+  const exportPdf = async () => {
+    if (!report || loading || exporting) return;
+    setExporting(true);
+    try {
+      const { rows, data } = await loadAllRows();
+      const metricsHtml = config.metrics.map(metric =>
+        `<p><strong>${escapeHtml(metric.label)}:</strong> ${escapeHtml(formatValue(data.summary[metric.key], metric.type))}</p>`,
+      ).join('');
+      const headerHtml = config.columns.map(column => `<th>${escapeHtml(column.label)}</th>`).join('');
+      const bodyHtml = rows.map(row =>
+        `<tr>${config.columns.map(column =>
+          `<td>${escapeHtml(formatValue(recordValue(row, column.key), column.type))}</td>`,
+        ).join('')}</tr>`,
+      ).join('');
+      const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+        body{font-family:Arial,sans-serif;color:#17211e;padding:20px}h1{color:#064a41}
+        .summary{display:flex;flex-wrap:wrap;gap:12px}.summary p{margin:4px 16px 8px 0}
+        table{border-collapse:collapse;width:100%;font-size:9px;margin-top:18px}
+        th{background:#123b32;color:#fff;text-align:left}th,td{border:1px solid #d7e3dc;padding:6px}
+        tr:nth-child(even){background:#f4f9f6}
+      </style></head><body><h1>${escapeHtml(data.companyName || 'Gold Shop')}</h1>
+        <h2>${escapeHtml(config.title)}</h2><p>${escapeHtml(config.description)}</p>
+        <div class="summary">${metricsHtml}</div><table><thead><tr>${headerHtml}</tr></thead>
+        <tbody>${bodyHtml}</tbody></table></body></html>`;
+      await printHtmlDocument(html, `${activeTab}-report`);
+    } catch (exportError) {
+      console.error('Could not print report:', exportError);
+      Alert.alert('PDF unavailable', getErrorMessage(exportError));
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const shareSummary = async () => {
+    if (!report) return;
+    try {
+      await Share.share({ title: config.title, message: summaryText(report) });
+    } catch (shareError) {
+      console.error('Could not share report summary:', shareError);
+      Alert.alert('Share failed', 'Could not share the report summary.');
+    }
+  };
+
+  const filterOptions = activeTab === 'dealers'
+    ? FILTER_OPTIONS.dealers
+    : activeTab === 'billing'
+      ? FILTER_OPTIONS.billing
+      : activeTab === 'all-loans'
+        || activeTab === 'active-loans'
+        || activeTab === 'pending-loans'
+        || activeTab === 'overdue-loans'
+        || activeTab === 'completed-loans'
+          ? FILTER_OPTIONS.loans
+          : [];
+  const hasFilters = Object.values(filters).some(Boolean);
+  const pagination = report?.pagination;
 
   return (
     <View className="flex-1 bg-background">
       <StatusBar barStyle="light-content" />
-      <View className="h-16 flex-row items-center border-b border-[#00382E] bg-primary px-4">
+      <View className="flex-row items-center border-b border-[#00382E] bg-primary px-4 py-3">
         <Pressable
           onPress={onBack}
-          className="mr-3 h-10 w-10 items-center justify-center rounded-xl border border-emerald-700/60 bg-emerald-900/40 active:bg-emerald-900/70"
+          className="mr-3 h-10 w-10 items-center justify-center rounded-xl border border-emerald-700/60 bg-emerald-900/40"
           accessibilityRole="button"
           accessibilityLabel="Back to More"
         >
           <Text className="text-xl font-bold text-white">‹</Text>
         </Pressable>
         <View className="min-w-0 flex-1">
-          <Text className="text-base font-extrabold tracking-wide text-white">Reports</Text>
-          <Text className="text-[10px] font-medium text-emerald-200">Sales, inventory and loan activity</Text>
+          <Text className="text-base font-extrabold text-white">Reports</Text>
+          <Text className="text-[10px] text-emerald-200">Loans, billing and dealer activity</Text>
         </View>
         <Pressable
-          onPress={handleShare}
-          disabled={!reportsData || isLoading}
-          className="rounded-xl border border-accent/40 bg-accent/20 px-4 py-2.5 active:bg-accent/30 disabled:opacity-50"
+          onPress={shareSummary}
+          disabled={!report || loading}
+          className="rounded-xl border border-accent/40 bg-accent/20 px-3 py-2.5 disabled:opacity-50"
           accessibilityRole="button"
           accessibilityLabel="Share report summary"
         >
@@ -205,46 +465,154 @@ function Report({ onBack }: Props) {
 
       <ScrollView
         className="flex-1"
+        keyboardShouldPersistTaps="handled"
         contentContainerClassName="gap-4 px-4 pb-8 pt-4"
         refreshControl={
           <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              setRetryKey(key => key + 1);
+            }}
             tintColor="#004D40"
             colors={['#004D40']}
           />
         }
       >
-        <View className="rounded-2xl border border-slate-200 bg-white p-3">
-          <Text className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-            Report period
-          </Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View className="flex-row gap-2">
-            {DATE_RANGES.map(range => {
-              const selected = datePreset === range.value;
+            {TABS.map(tab => {
+              const selected = activeTab === tab.id;
               return (
                 <Pressable
-                  key={range.value}
-                  onPress={() => setDatePreset(range.value)}
-                  className={`flex-1 items-center rounded-xl border px-2 py-2.5 ${
-                    selected ? 'border-primary bg-primary' : 'border-slate-200 bg-slate-50'
-                  }`}
-                  accessibilityRole="button"
+                  key={tab.id}
+                  onPress={() => changeTab(tab.id)}
+                  className={`rounded-xl border px-4 py-3 ${selected ? 'border-primary bg-primary' : 'border-slate-200 bg-white'}`}
+                  accessibilityRole="tab"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`Report period ${range.label}`}
                 >
-                  <Text className={`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>
-                    {range.label}
+                  <Text className={`text-xs font-bold ${selected ? 'text-white' : 'text-slate-600'}`}>
+                    {tab.label}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
+        </ScrollView>
+
+        <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <View>
+            <Text className="text-sm font-extrabold text-slate-800">Refine report</Text>
+            <Text className="mt-0.5 text-xs text-slate-500">Search and filter the results</Text>
+          </View>
+          <TextInput
+            value={filters.search}
+            onChangeText={value => updateFilter('search', value)}
+            placeholder={activeTab === 'dealers' ? 'Dealer, contact, phone or code' : 'Customer, mobile, loan or bill ID'}
+            placeholderTextColor="#94a3b8"
+            className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800"
+            accessibilityLabel="Search report"
+          />
+          <View className="flex-row gap-2">
+            <View className="min-w-0 flex-1">
+              <Text className="mb-1 text-[10px] font-bold text-slate-500">START DATE (YYYY-MM-DD)</Text>
+              <TextInput
+                value={filters.startDate}
+                onChangeText={value => updateFilter('startDate', value)}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor="#94a3b8"
+                autoCapitalize="none"
+                className="h-10 rounded-xl border border-slate-200 px-2 text-xs text-slate-800"
+                accessibilityLabel="Report start date"
+              />
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="mb-1 text-[10px] font-bold text-slate-500">END DATE (YYYY-MM-DD)</Text>
+              <TextInput
+                value={filters.endDate}
+                onChangeText={value => updateFilter('endDate', value)}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor="#94a3b8"
+                autoCapitalize="none"
+                className="h-10 rounded-xl border border-slate-200 px-2 text-xs text-slate-800"
+                accessibilityLabel="Report end date"
+              />
+            </View>
+          </View>
+          {filterOptions.length ? (
+            <View>
+              <Text className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                {activeTab === 'dealers' ? 'Dealer status' : activeTab === 'billing' ? 'Payment status' : 'Loan status'}
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View className="flex-row gap-2">
+                  {['', ...filterOptions].map(status => {
+                    const selected = filters.status === status;
+                    return (
+                      <Pressable
+                        key={status || 'all-statuses'}
+                        onPress={() => updateFilter('status', status)}
+                        className={`rounded-full border px-3 py-2 ${selected ? 'border-primary bg-primary' : 'border-slate-200 bg-slate-50'}`}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                      >
+                        <Text className={`text-[11px] font-semibold ${selected ? 'text-white' : 'text-slate-600'}`}>
+                          {status || 'All statuses'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            </View>
+          ) : null}
+          {activeTab === 'billing' ? (
+            <View>
+              <Text className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">Payment method</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View className="flex-row gap-2">
+                  {['', ...PAYMENT_METHODS].map(method => {
+                    const selected = filters.paymentMethod === method;
+                    return (
+                      <Pressable
+                        key={method || 'all-methods'}
+                        onPress={() => updateFilter('paymentMethod', method)}
+                        className={`rounded-full border px-3 py-2 ${selected ? 'border-primary bg-primary' : 'border-slate-200 bg-slate-50'}`}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                      >
+                        <Text className={`text-[11px] font-semibold ${selected ? 'text-white' : 'text-slate-600'}`}>
+                          {method || 'All methods'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            </View>
+          ) : null}
+          {hasFilters ? (
+            <Pressable
+              onPress={clearFilters}
+              className="self-start rounded-lg border border-slate-200 px-3 py-2"
+              accessibilityRole="button"
+            >
+              <Text className="text-xs font-bold text-slate-600">Clear filters</Text>
+            </Pressable>
+          ) : null}
+          {Boolean(filters.startDate) !== Boolean(filters.endDate) ? (
+            <Text className="text-[11px] text-amber-700">Enter both dates to apply a date range.</Text>
+          ) : null}
+        </View>
+
+        <View className="flex-row gap-2">
+          <ActionButton label="PDF / Print" onPress={exportPdf} disabled={!report || loading || exporting} />
+          <ActionButton label={exporting ? 'Preparing…' : 'Share CSV'} onPress={exportCsv} disabled={!report || loading || exporting} />
         </View>
 
         {error ? (
           <View className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
-            <Text className="text-sm font-bold text-rose-800">Reports could not be loaded.</Text>
+            <Text className="text-sm font-bold text-rose-800">This report could not be loaded.</Text>
             <Text className="mt-1 text-xs leading-5 text-rose-700">{error}</Text>
             <Pressable
               onPress={() => setRetryKey(key => key + 1)}
@@ -256,182 +624,206 @@ function Report({ onBack }: Props) {
           </View>
         ) : null}
 
-        {isLoading && !reportsData ? (
+        {loading && !report ? (
           <View className="items-center rounded-2xl border border-slate-200 bg-white py-12">
             <ActivityIndicator size="large" color="#004D40" />
-            <Text className="mt-3 text-sm text-slate-500">Loading report data…</Text>
+            <Text className="mt-3 text-sm text-slate-500">Loading {config.title.toLowerCase()}…</Text>
           </View>
-        ) : (
+        ) : report ? (
           <>
+            <View>
+              <Text className="text-lg font-extrabold text-slate-900">{config.title}</Text>
+              <Text className="mt-1 text-xs text-slate-500">{config.description}</Text>
+            </View>
+
             <View className="flex-row flex-wrap justify-between">
-              {STAT_CARDS.map(card => {
-                const stat = statsById.get(card.id);
+              {config.metrics.map((metric, index) => {
+                const tones = ['green', 'blue', 'purple', 'wine'] as const;
                 return (
-                  <AdminStatCard
-                    key={card.id}
-                    label={stat?.label || card.fallbackLabel}
-                    value={isLoading && !stat ? '—' : stat?.value ?? '—'}
-                    icon={card.icon}
-                    tone={card.tone}
-                    detail={stat?.trend}
-                  />
+                  <View key={metric.key} className="w-[48.5%]">
+                    <MetricCard
+                      label={metric.label}
+                      value={metric.type === 'currency'
+                        ? formatCurrency(report.summary[metric.key])
+                        : numberValue(report.summary[metric.key]).toLocaleString('en-IN')}
+                      tone={tones[index % tones.length]}
+                    />
+                  </View>
                 );
               })}
             </View>
 
-            <ReportSection title="Sales overview" subtitle="Revenue returned by the dashboard">
-              <Text className="mb-3 text-lg font-extrabold text-primary-dark">
-                {formatCurrency(trends.reduce((total, item) => total + getNumber(item.revenue), 0))}
-              </Text>
-              {trends.length ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View className="h-44 min-w-full flex-row items-end gap-3 border-b border-l border-slate-200 px-3 pb-2 pt-3">
-                    {trends.map((item, index) => {
-                      const revenue = getNumber(item.revenue);
-                      const height = Math.max((revenue / largestRevenue) * 100, revenue > 0 ? 5 : 0);
-                      return (
-                        <View
-                          key={`${getText(item, ['date', 'label'], 'period')}-${index}`}
-                          className="h-full w-10 items-center justify-end"
-                        >
-                          <View
-                            className="w-7 rounded-t-md bg-emerald-700"
-                            style={{ height: `${height}%` }}
-                          />
-                          <Text className="mt-2 w-14 text-center text-[10px] text-slate-500" numberOfLines={1}>
-                            {getText(item, ['label'], '')}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-                </ScrollView>
-              ) : (
-                <EmptyReport message="No sales trend data is available for this period." />
-              )}
-            </ReportSection>
-
-            <ReportSection
-              title="Gold loan report"
-              subtitle="Loan counts from the selected dashboard period"
-              trailing={`${reportsData?.totalLoansCount ?? 0} total`}
-            >
-              <View className="flex-row flex-wrap justify-between gap-y-2">
-                {DISPLAYED_STATUSES.map(status => (
-                  <View
-                    key={status.label}
-                    className="w-[48%] flex-row items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-3 py-3"
-                  >
-                    <Text className="text-xs font-semibold text-slate-600">{status.label}</Text>
-                    <Text className="text-sm font-extrabold" style={{ color: status.color }}>
-                      {loanStatuses[status.label] ?? 0}
-                    </Text>
-                  </View>
-                ))}
+            <View className="rounded-2xl border border-slate-200 bg-white p-4">
+              <Text className="text-base font-extrabold text-slate-900">Report overview</Text>
+              <Text className="mt-1 text-xs text-slate-500">Financial totals and record counts</Text>
+              <View className="mt-4 gap-5">
+                {(['currency', 'count'] as const).map(type => {
+                  const chartMetrics = config.metrics.filter(metric => metric.type === type);
+                  if (!chartMetrics.length) return null;
+                  const largest = Math.max(
+                    1,
+                    ...chartMetrics.map(metric => numberValue(report.summary[metric.key])),
+                  );
+                  const colors = ['#047857', '#D97706', '#0284C7', '#E11D48'];
+                  return (
+                    <View key={type}>
+                      <Text className="mb-3 text-xs font-extrabold uppercase tracking-wide text-slate-700">
+                        {type === 'currency' ? 'Financial overview' : 'Record counts'}
+                      </Text>
+                      <View className="gap-3">
+                        {chartMetrics.map((metric, index) => {
+                          const amount = numberValue(report.summary[metric.key]);
+                          const width = `${Math.max(amount > 0 ? 3 : 0, (amount / largest) * 100)}%` as `${number}%`;
+                          return (
+                            <View key={metric.key}>
+                              <View className="mb-1 flex-row justify-between gap-2">
+                                <Text className="flex-1 text-xs font-semibold text-slate-600">{metric.label}</Text>
+                                <Text className="text-xs font-bold text-slate-800">
+                                  {type === 'currency' ? formatCurrency(amount) : amount.toLocaleString('en-IN')}
+                                </Text>
+                              </View>
+                              <View className="h-2 overflow-hidden rounded-full bg-slate-100">
+                                <View className="h-full rounded-full" style={{ width, backgroundColor: colors[index % colors.length] }} />
+                              </View>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                })}
               </View>
-            </ReportSection>
+            </View>
 
-            <ReportSection title="Recent loan activity" subtitle={`${loans.length} records`}>
-              {loans.length ? (
-                <View className="gap-2">
-                  {loans.slice(0, 10).map((loan, index) => (
-                    <View
-                      key={getText(loan, ['rawId', 'id'], String(index))}
-                      className="rounded-xl border border-slate-100 bg-slate-50 p-3"
-                    >
-                      <View className="flex-row items-center justify-between gap-3">
-                        <Text className="flex-1 text-xs font-extrabold text-slate-800" numberOfLines={1}>
-                          {getText(loan, ['id', 'loan_number'], 'Loan')}
+            <View className="rounded-2xl border border-slate-200 bg-white p-4">
+              <View className="mb-3 flex-row items-start justify-between gap-2">
+                <View className="min-w-0 flex-1">
+                  <Text className="text-base font-extrabold text-slate-900">{config.title} report</Text>
+                  <Text className="mt-1 text-xs text-slate-500">
+                    {pagination?.total ?? 0} matching records
+                  </Text>
+                </View>
+                {loading ? <ActivityIndicator size="small" color="#047857" /> : null}
+              </View>
+
+              {loading ? (
+                <ActivityIndicator className="py-8" size="large" color="#004D40" />
+              ) : report.rows.length ? (
+                <View className="gap-3">
+                  {report.rows.map((row, rowIndex) => {
+                    const rowTitle = activeTab === 'dealers'
+                      ? recordValue(row, 'name')
+                      : activeTab === 'billing'
+                        ? recordValue(row, 'bill_number')
+                        : recordValue(row, 'loan_number');
+                    const rowId = String(row.id ?? row.bill_id ?? row.transaction_id ?? row.dealer_code ?? rowTitle ?? rowIndex);
+                    return (
+                      <View key={`${rowId}-${rowIndex}`} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                        <Text className="mb-2 text-sm font-extrabold text-slate-900" numberOfLines={1}>
+                          {formatValue(rowTitle)}
                         </Text>
-                        <Text className="text-xs font-bold text-primary">
-                          {getText(loan, ['status'])}
-                        </Text>
+                        <View className="flex-row flex-wrap">
+                          {config.columns.filter(column => column.key !== 'loan_number'
+                            && !(activeTab === 'dealers' && column.key === 'name')
+                            && !(activeTab === 'billing' && column.key === 'bill_number'))
+                            .map(column => (
+                              <View key={column.key} className="w-1/2 py-1 pr-2">
+                                <Text className="text-[10px] text-slate-500" numberOfLines={1}>{column.label}</Text>
+                                <Text className={`mt-0.5 text-xs ${column.type === 'currency' ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`} numberOfLines={2}>
+                                  {formatValue(recordValue(row, column.key), column.type)}
+                                </Text>
+                              </View>
+                            ))}
+                        </View>
                       </View>
-                      <Text className="mt-1 text-xs text-slate-600" numberOfLines={1}>
-                        {getText(loan, ['customer'])} · {getText(loan, ['jewellery'])}
-                      </Text>
-                      <View className="mt-2 flex-row justify-between">
-                        <Text className="text-xs font-bold text-slate-800">
-                          {getText(loan, ['rawAmount', 'amount'])}
-                        </Text>
-                        <Text className="text-[10px] text-slate-500">
-                          {getText(loan, ['date'])}
-                        </Text>
-                      </View>
-                    </View>
-                  ))}
+                    );
+                  })}
                 </View>
               ) : (
-                <EmptyReport message="No loan activity is available." />
-              )}
-            </ReportSection>
-
-            <ReportSection title="Product price snapshot" subtitle="Top products from the dashboard">
-              {products.length ? (
-                <View className="divide-y divide-slate-100">
-                  {products.slice(0, 5).map((product, index) => (
-                    <View
-                      key={getText(product, ['id', 'name'], String(index))}
-                      className="flex-row items-center justify-between gap-3 py-3"
-                    >
-                      <View className="min-w-0 flex-1">
-                        <Text className="text-xs font-bold text-slate-800" numberOfLines={1}>
-                          {getText(product, ['name'], 'Product')}
-                        </Text>
-                        <Text className="mt-1 text-[10px] text-slate-500" numberOfLines={1}>
-                          {getText(product, ['cat', 'category'], 'Jewellery')}
-                        </Text>
-                      </View>
-                      <Text className="text-xs font-extrabold text-slate-800">
-                        {getText(product, ['amount', 'price'])}
-                      </Text>
-                    </View>
-                  ))}
+                <View className="items-center rounded-xl bg-slate-50 px-3 py-8">
+                  <Text className="text-sm font-bold text-slate-700">No matching records</Text>
+                  <Text className="mt-1 text-xs text-slate-500">Adjust or clear the filters to see available data.</Text>
                 </View>
-              ) : (
-                <EmptyReport message="No product data is available." />
               )}
-            </ReportSection>
+
+              <View className="mt-4 flex-row items-center justify-between border-t border-slate-100 pt-4">
+                <Text className="text-xs font-semibold text-slate-500">
+                  Page {pagination?.page ?? page} of {pagination?.totalPages ?? 1}
+                </Text>
+                <View className="flex-row gap-2">
+                  <Pressable
+                    disabled={page <= 1 || loading}
+                    onPress={() => setPage(current => Math.max(1, current - 1))}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 disabled:opacity-40"
+                    accessibilityRole="button"
+                    accessibilityLabel="Previous report page"
+                  >
+                    <Text className="text-xs font-bold text-slate-700">Previous</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={page >= (pagination?.totalPages ?? 1) || loading}
+                    onPress={() => setPage(current => current + 1)}
+                    className="rounded-lg border border-primary bg-primary px-3 py-2 disabled:opacity-40"
+                    accessibilityRole="button"
+                    accessibilityLabel="Next report page"
+                  >
+                    <Text className="text-xs font-bold text-white">Next</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
           </>
-        )}
+        ) : null}
       </ScrollView>
     </View>
   );
 }
 
-function ReportSection({
-  title,
-  subtitle,
-  trailing,
-  children,
+function ActionButton({
+  label,
+  onPress,
+  disabled,
 }: {
-  title: string;
-  subtitle?: string;
-  trailing?: string;
-  children: ReactNode;
+  label: string;
+  onPress: () => void;
+  disabled: boolean;
 }) {
   return (
-    <View className="rounded-2xl border border-slate-200 bg-white p-4">
-      <View className="mb-3 flex-row items-start justify-between gap-2">
-        <View className="min-w-0 flex-1">
-          <Text className="text-base font-extrabold text-slate-900">{title}</Text>
-          {subtitle ? <Text className="mt-1 text-xs text-slate-500">{subtitle}</Text> : null}
-        </View>
-        {trailing ? (
-          <Text className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-bold text-amber-900">
-            {trailing}
-          </Text>
-        ) : null}
-      </View>
-      {children}
-    </View>
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      className="flex-1 items-center rounded-xl border border-emerald-800 bg-emerald-800 px-3 py-3 disabled:opacity-50"
+      accessibilityRole="button"
+    >
+      <Text className="text-xs font-bold text-white">{label}</Text>
+    </Pressable>
   );
 }
 
-function EmptyReport({ message }: { message: string }) {
+function MetricCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: 'green' | 'blue' | 'purple' | 'wine';
+}) {
+  const colors = {
+    green: { border: '#A7F3D0', background: '#ECFDF5', text: '#065F46' },
+    blue: { border: '#BAE6FD', background: '#F0F9FF', text: '#075985' },
+    purple: { border: '#E9D5FF', background: '#FAF5FF', text: '#6B21A8' },
+    wine: { border: '#FECDD3', background: '#FFF1F2', text: '#9F1239' },
+  }[tone];
   return (
-    <View className="items-center rounded-xl bg-slate-50 px-3 py-6">
-      <Text className="text-xs text-slate-500">{message}</Text>
+    <View
+      className="mb-3 min-h-[104px] justify-between rounded-2xl border p-3"
+      style={{ borderColor: colors.border, backgroundColor: colors.background }}
+    >
+      <Text className="text-xs font-semibold text-slate-600" numberOfLines={2}>{label}</Text>
+      <Text className="mt-2 text-lg font-extrabold" style={{ color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
     </View>
   );
 }
