@@ -271,6 +271,111 @@ const formatValue = (value: unknown, type?: ValueType): string => {
   return String(value);
 };
 
+function LoanReportCard({
+  row,
+  columns,
+  reportType,
+}: {
+  row: ReportRecord;
+  columns: Column[];
+  reportType: Exclude<ReportType, 'billing' | 'dealers'>;
+}) {
+  const customerValue = recordValue(row, 'customer_name');
+  const customerName = customerValue == null || customerValue === ''
+    ? 'Customer'
+    : String(customerValue);
+  const initial = customerName.trim().charAt(0).toUpperCase() || 'C';
+  const statusValue = recordValue(row, 'final_status') ?? recordValue(row, 'loan_status');
+  const status = String(statusValue ?? ({
+    'all-loans': 'Loan',
+    'active-loans': 'Active',
+    'pending-loans': 'Pending',
+    'overdue-loans': 'Overdue',
+    'completed-loans': 'Completed',
+  }[reportType] ?? 'Loan'));
+  const dateKey = row.loan_date != null ? 'loan_date' : 'due_date';
+  const amountKey = row.principal_amount != null
+    ? 'principal_amount'
+    : row.outstanding_amount != null
+      ? 'outstanding_amount'
+      : 'loan_amount';
+  const statusTone = status.toLowerCase().includes('overdue')
+    ? { container: 'bg-rose-100', text: 'text-rose-800', icon: '#BE123C', iconName: 'alert-circle' as const }
+    : status.toLowerCase().includes('pending') || status.toLowerCase().includes('processing')
+      ? { container: 'bg-amber-100', text: 'text-amber-800', icon: '#A16207', iconName: 'time' as const }
+      : { container: 'bg-[#E8F3D8]', text: 'text-[#075B3A]', icon: '#075B3A', iconName: 'checkmark-circle' as const };
+  const hiddenKeys = new Set([
+    'loan_number',
+    'customer_name',
+    'customer_mobile',
+    'loan_status',
+    'final_status',
+    dateKey,
+    amountKey,
+  ]);
+  const detailColumns = columns.filter(column => !hiddenKeys.has(column.key));
+
+  return (
+    <View className="overflow-hidden rounded-2xl border border-[#F0E2C2] bg-[#FFFCF5] p-3 shadow-sm">
+      <View className="flex-row items-start justify-between gap-2">
+        <View className="rounded-br-2xl rounded-tl-xl bg-[#075B3A] px-3 py-2">
+          <Text className="text-xs font-extrabold text-white" numberOfLines={1}>
+            {formatValue(recordValue(row, 'loan_number'))}
+          </Text>
+        </View>
+        <View className={`flex-row items-center gap-1 rounded-full px-2.5 py-1.5 ${statusTone.container}`}>
+          <Ionicons name={statusTone.iconName} size={14} color={statusTone.icon} />
+          <Text className={`text-[10px] font-bold ${statusTone.text}`} numberOfLines={1}>
+            {status}
+          </Text>
+        </View>
+      </View>
+
+      <View className="mt-3 flex-row items-center">
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-[#EAF2D4]">
+          <Text className="text-base font-extrabold text-[#075B3A]">{initial}</Text>
+        </View>
+        <View className="min-w-0 flex-1 pl-2.5">
+          <Text className="text-xs font-extrabold text-slate-900" numberOfLines={1}>
+            {customerName}
+          </Text>
+          <Text className="mt-1 text-[10px] text-slate-600" numberOfLines={1}>
+            {formatValue(recordValue(row, dateKey), 'date')}
+          </Text>
+        </View>
+        <View className="mx-2.5 w-px self-stretch bg-[#EFC77A]" />
+        <View className="min-w-0 flex-1 gap-1.5">
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name="call" size={13} color="#075B3A" />
+            <Text className="flex-1 text-[11px] font-bold text-slate-800" numberOfLines={1}>
+              {formatValue(recordValue(row, 'customer_mobile'))}
+            </Text>
+          </View>
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name="card-outline" size={13} color="#075B3A" />
+            <Text className="flex-1 text-[11px] font-bold text-slate-800" numberOfLines={1}>
+              {formatValue(recordValue(row, amountKey), 'currency')}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {detailColumns.length ? (
+        <View className="mt-3 flex-row flex-wrap border-t border-[#F0E8D8] pt-2">
+          {detailColumns.map(column => (
+            <View key={column.key} className="w-1/2 py-1 pr-2">
+              <Text className="text-[10px] text-slate-500" numberOfLines={1}>{column.label}</Text>
+              <Text className="mt-0.5 text-xs font-bold text-slate-800" numberOfLines={1}>
+                {formatValue(recordValue(row, column.key), column.type)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const recordValue = (record: ReportRecord, key: string): unknown => {
   if (key === 'shop') return record.shop ?? '—';
   if (key === 'loan') return record.loan ?? record.loan_number ?? '—';
@@ -541,21 +646,12 @@ function Report({ onBack }: Props) {
   const activeFilterCount = [filters.startDate, filters.endDate, filters.status, filters.paymentMethod]
     .filter(Boolean).length;
   const pagination = report?.pagination;
-  const countMetric = config.metrics.find(metric => metric.type === 'count');
   const overviewMetrics = config.metrics.filter(metric => metric.type === 'currency');
   const visibleOverviewMetrics = overviewMetrics.length ? overviewMetrics : config.metrics;
   const maxOverviewValue = Math.max(
     1,
     ...visibleOverviewMetrics.map(metric => numberValue(report?.summary?.[metric.key])),
   );
-  const reportRecordCount = countMetric
-    ? numberValue(report?.summary?.[countMetric.key])
-    : numberValue(pagination?.total);
-  const recordBadgeLabel = activeTab === 'billing'
-    ? 'Bills'
-    : activeTab === 'dealers'
-      ? 'Dealers'
-      : 'Loans';
 
   return (
     <View className="flex-1 bg-background">
@@ -699,8 +795,8 @@ function Report({ onBack }: Props) {
               ))}
             </View>
 
-            <View className="rounded-2xl border border-slate-200 bg-white p-4">
-              <View className="flex-row items-center gap-3 border-b border-[#F0E4C8] pb-4">
+            <View className="rounded-2xl border border-slate-200 bg-white p-3">
+              <View className="flex-row items-center gap-3 border-b border-[#F0E4C8] pb-3">
                 <View className="h-11 w-11 items-center justify-center rounded-xl bg-[#E8F3D8]">
                   <Ionicons name="stats-chart" size={23} color="#075B3A" />
                 </View>
@@ -710,7 +806,7 @@ function Report({ onBack }: Props) {
                 </View>
                 <Ionicons name="leaf-outline" size={25} color="#A3C878" />
               </View>
-              <View className="mt-2 gap-2">
+              <View className="mt-1 gap-1">
                 {visibleOverviewMetrics.map((metric, index) => {
                   const amount = numberValue(report.summary[metric.key]);
                   const width = `${Math.max(amount > 0 ? 3 : 0, (amount / maxOverviewValue) * 100)}%` as `${number}%`;
@@ -720,33 +816,24 @@ function Report({ onBack }: Props) {
                     { icon: '#075B3A', fill: '#08794D' },
                     { icon: '#A87416', fill: '#D09A24' },
                   ][index % 4];
-                  const badgeValue = metric.type === 'count' ? amount : reportRecordCount;
                   return (
-                    <View key={metric.key} className="flex-row items-center gap-3 py-3">
-                      <View className="h-12 w-12 items-center justify-center rounded-xl bg-[#EEF4DF]">
+                    <View key={metric.key} className="flex-row items-center gap-2.5 py-2">
+                      <View className="h-10 w-10 items-center justify-center rounded-xl bg-[#EEF4DF]">
                         <Ionicons name={getOverviewIcon(metric.key)} size={24} color={palette.icon} />
                       </View>
                       <View className="min-w-0 flex-1">
                         <Text className="text-xs font-medium text-[#315D4A]" numberOfLines={1}>
                           {metric.label}
                         </Text>
-                        <Text className="mt-0.5 text-lg font-extrabold text-[#102D23]" numberOfLines={1}>
+                        <Text className="mt-0.5 text-base font-extrabold text-[#102D23]" numberOfLines={1}>
                           {metric.type === 'currency' ? formatCurrency(amount) : amount.toLocaleString('en-IN')}
                         </Text>
-                        <View className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#F0EFE5]">
+                        <View className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F0EFE5]">
                           <View
                             className="h-full rounded-full"
                             style={{ width, backgroundColor: palette.fill }}
                           />
                         </View>
-                      </View>
-                      <View className="min-w-[72px] items-center rounded-2xl bg-[#EAF2D4] px-2.5 py-2">
-                        <Text className="text-[10px] font-semibold text-[#315D4A]" numberOfLines={1}>
-                          {metric.type === 'count' ? 'Records' : recordBadgeLabel}
-                        </Text>
-                        <Text className="mt-0.5 text-base font-extrabold text-[#064A36]">
-                          {badgeValue.toLocaleString('en-IN')}
-                        </Text>
                       </View>
                     </View>
                   );
@@ -776,6 +863,16 @@ function Report({ onBack }: Props) {
                         ? recordValue(row, 'bill_number')
                         : recordValue(row, 'loan_number');
                     const rowId = String(row.id ?? row.bill_id ?? row.transaction_id ?? row.dealer_code ?? rowTitle ?? rowIndex);
+                    if (activeTab !== 'billing' && activeTab !== 'dealers') {
+                      return (
+                        <LoanReportCard
+                          key={`${rowId}-${rowIndex}`}
+                          row={row}
+                          columns={config.columns}
+                          reportType={activeTab}
+                        />
+                      );
+                    }
                     return (
                       <View key={`${rowId}-${rowIndex}`} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
                         <Text className="mb-2 text-sm font-extrabold text-slate-900" numberOfLines={1}>
