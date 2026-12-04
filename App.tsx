@@ -107,6 +107,7 @@ function App() {
   const [isLoanFormOpen, setIsLoanFormOpen] = useState(false);
   const [isLoanCustomerCreateRequested, setIsLoanCustomerCreateRequested] = useState(false);
   const [selectedLoanDetailsId, setSelectedLoanDetailsId] = useState<string | number | null>(null);
+  const [selectedBillingId, setSelectedBillingId] = useState<string | number | null>(null);
   const isLoggingOut = useRef(false);
 
   useEffect(() => {
@@ -368,7 +369,12 @@ function App() {
             />
           )
         : route === 'billing'
-          ? <Billing onFormVisibilityChange={setIsBillingFormOpen} />
+          ? (
+            <Billing
+              onFormVisibilityChange={setIsBillingFormOpen}
+              initialBillId={selectedBillingId}
+            />
+          )
           : route === 'products'
             ? <Products onNavigate={navigateAdmin} />
             : route === 'categories'
@@ -466,6 +472,10 @@ function App() {
                               onBack={goBackAdmin}
                               openCreateOnMount={isLoanCustomerCreateRequested}
                               onCreateOpened={() => setIsLoanCustomerCreateRequested(false)}
+                              onOpenBilling={billId => {
+                                setSelectedBillingId(billId);
+                                navigateAdmin('billing');
+                              }}
                             />
                           )
                         : route === 'stockDetails'

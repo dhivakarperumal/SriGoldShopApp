@@ -36,10 +36,36 @@ type CustomerLoan = {
   loan_status?: string;
 };
 
+type CustomerBill = {
+  id: string | number;
+  invoice_no?: string;
+  customers?: unknown;
+  user_id?: string | number;
+  total_amount?: number | string;
+  paid_amount?: number | string;
+  balance_due?: number | string;
+  created_at?: string;
+};
+
+type CustomerTakeOrder = {
+  id: string | number;
+  order_no?: string;
+  customer_id?: string | number;
+  customer?: { customer_id?: string | number; phone?: string };
+  phone?: string;
+  total_amount?: number | string;
+  paid_amount?: number | string;
+  advance_amount?: number | string;
+  balance_due?: number | string;
+  order_status?: string;
+  created_at?: string;
+};
+
 type Props = {
   customerId: string | number;
   onBack: () => void;
   onEdit: (customer: LoanCustomer) => void;
+  onOpenBilling?: (billId: string | number) => void;
 };
 
 const DOCUMENT_LABELS: Record<string, string> = {
@@ -72,6 +98,29 @@ const formatCurrency = (value: unknown) => {
     : '—';
 };
 
+const getNumber = (value: unknown) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+};
+
+const phoneDigits = (value: unknown) => {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return digits;
+};
+
+const decodeBillingCustomers = (value: unknown): Array<{ phone?: string }> => {
+  if (Array.isArray(value)) return value as Array<{ phone?: string }>;
+  if (typeof value !== 'string' || !value.trim()) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed as Array<{ phone?: string }> : [];
+  } catch {
+    return [];
+  }
+};
+
 const getErrorMessage = (error: unknown) => {
   if (typeof error === 'object' && error !== null && 'message' in error) {
     const message = (error as { message?: unknown }).message;
@@ -102,10 +151,16 @@ const encodeBase64 = (bytes: Uint8Array) => {
   return encoded;
 };
 
-function LoanCUstomerdetails({ customerId, onBack, onEdit }: Props) {
+function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Props) {
   const [customer, setCustomer] = useState<LoanCustomer | null>(null);
   const [documents, setDocuments] = useState<CustomerDocument[]>([]);
   const [loans, setLoans] = useState<CustomerLoan[]>([]);
+  const [billingOrders, setBillingOrders] = useState<CustomerBill[]>([]);
+  const [takeOrders, setTakeOrders] = useState<CustomerTakeOrder[]>([]);
+  const [billingLoading, setBillingLoading] = useState(true);
+  const [takeOrdersLoading, setTakeOrdersLoading] = useState(true);
+  const [billingError, setBillingError] = useState('');
+  const [takeOrdersError, setTakeOrdersError] = useState('');
   const [photoToken, setPhotoToken] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -142,6 +197,58 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit }: Props) {
       active = false;
     };
   }, [customerId]);
+
+  useEffect(() => {
+    let active = true;
+    setBillingLoading(true);
+    setBillingError('');
+    api.get('/billings')
+      .then(({ data }) => {
+        const records = Array.isArray(data)
+          ? data
+          : data && typeof data === 'object' && Array.isArray(data.data)
+            ? data.data
+            : null;
+        if (!Array.isArray(records)) throw new Error('The server returned invalid billing orders.');
+        if (active) setBillingOrders(records as CustomerBill[]);
+      })
+      .catch(billingLoadError => {
+        console.error('Failed to load customer billing orders:', billingLoadError);
+        if (active) setBillingError(getErrorMessage(billingLoadError));
+      })
+      .finally(() => {
+        if (active) setBillingLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setTakeOrdersLoading(true);
+    setTakeOrdersError('');
+    api.get('/tack-orders')
+      .then(({ data }) => {
+        const records = Array.isArray(data)
+          ? data
+          : data && typeof data === 'object' && Array.isArray(data.data)
+            ? data.data
+            : null;
+        if (!Array.isArray(records)) throw new Error('The server returned invalid take orders.');
+        if (active) setTakeOrders(records as CustomerTakeOrder[]);
+      })
+      .catch(takeOrdersLoadError => {
+        console.error('Failed to load customer take orders:', takeOrdersLoadError);
+        if (active) setTakeOrdersError(getErrorMessage(takeOrdersLoadError));
+      })
+      .finally(() => {
+        if (active) setTakeOrdersLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const openDocument = async (document: CustomerDocument) => {
     setOpeningDocumentId(document.id);
@@ -195,6 +302,25 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit }: Props) {
   }
 
   const activeLoans = loans.filter(loan => loan.loan_status?.toLowerCase() === 'active');
+  const customerPhone = phoneDigits(customer.mobile);
+  const customerUserId = (customer as LoanCustomer & { user_id?: string | number }).user_id;
+  const billingOrdersForCustomer = billingOrders.filter(bill => {
+    if (customerUserId != null && String(bill.user_id) === String(customerUserId)) return true;
+    return bill.user_id == null
+      && customerPhone.length > 0
+      && decodeBillingCustomers(bill.customers).some(billingCustomer =>
+        phoneDigits(billingCustomer.phone) === customerPhone,
+      );
+  });
+  const takeOrdersForCustomer = takeOrders.filter(order => (
+    String(order.customer_id) === String(customer.id)
+    || String(order.customer?.customer_id) === String(customer.id)
+    || (
+      order.customer_id == null
+      && customerPhone.length > 0
+      && phoneDigits(order.customer?.phone || order.phone) === customerPhone
+    )
+  ));
   const address = [
     customer.address,
     customer.city,
@@ -347,6 +473,99 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit }: Props) {
                 <View className="flex-row items-center justify-between">
                   <Text className="text-[10px] font-semibold uppercase text-slate-500">Status</Text>
                   <Text className="text-xs font-bold text-slate-800">{loan.loan_status || '—'}</Text>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+
+        <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <Text className="text-sm font-extrabold text-slate-900">
+            Billing orders ({billingOrdersForCustomer.length})
+          </Text>
+          {billingLoading ? (
+            <View className="items-center py-4">
+              <ActivityIndicator color="#004D40" />
+            </View>
+          ) : billingError ? (
+            <Text className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{billingError}</Text>
+          ) : billingOrdersForCustomer.length === 0 ? (
+            <Text className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
+              No billing orders found for this customer.
+            </Text>
+          ) : (
+            billingOrdersForCustomer.map(bill => {
+              const paid = getNumber(bill.paid_amount);
+              const due = getNumber(bill.balance_due);
+              const status = due <= 0 ? 'Paid' : paid > 0 ? 'Partially paid' : 'Unpaid';
+              return (
+                <View key={String(bill.id)} className="rounded-xl border border-slate-100 p-3">
+                  <View className="flex-row items-start justify-between">
+                    <View className="min-w-0 flex-1">
+                      <Text className="text-sm font-bold text-primary">
+                        {bill.invoice_no || `BILL-${bill.id}`}
+                      </Text>
+                      <Text className="mt-1 text-[11px] text-slate-500">
+                        {formatDate(bill.created_at, true)}
+                      </Text>
+                    </View>
+                    <Text className="text-sm font-extrabold text-slate-900">
+                      {formatCurrency(bill.total_amount)}
+                    </Text>
+                  </View>
+                  <View className="mt-2 flex-row items-center justify-between">
+                    <Text className="text-xs text-slate-600">{status}</Text>
+                    {onOpenBilling ? (
+                      <Pressable
+                        onPress={() => onOpenBilling(bill.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View billing order ${bill.invoice_no || bill.id}`}
+                        className="rounded-lg bg-emerald-50 px-3 py-2"
+                      >
+                        <Text className="text-xs font-bold text-primary">View</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </View>
+
+        <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <Text className="text-sm font-extrabold text-slate-900">
+            Take orders ({takeOrdersForCustomer.length})
+          </Text>
+          {takeOrdersLoading ? (
+            <View className="items-center py-4">
+              <ActivityIndicator color="#004D40" />
+            </View>
+          ) : takeOrdersError ? (
+            <Text className="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">{takeOrdersError}</Text>
+          ) : takeOrdersForCustomer.length === 0 ? (
+            <Text className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
+              No take orders found for this customer.
+            </Text>
+          ) : (
+            takeOrdersForCustomer.map(order => (
+              <View key={String(order.id)} className="gap-2 rounded-xl border border-slate-100 p-3">
+                <View className="flex-row items-start justify-between">
+                  <View className="min-w-0 flex-1">
+                    <Text className="text-sm font-bold text-primary">
+                      {order.order_no || `Take order ${order.id}`}
+                    </Text>
+                    <Text className="mt-1 text-[11px] text-slate-500">
+                      {formatDate(order.created_at, true)}
+                    </Text>
+                  </View>
+                  <Text className="text-sm font-extrabold text-slate-900">
+                    {formatCurrency(order.total_amount)}
+                  </Text>
+                </View>
+                <View className="flex-row flex-wrap justify-between gap-2">
+                  <Detail label="Paid" value={formatCurrency(order.paid_amount ?? order.advance_amount)} />
+                  <Detail label="Due" value={formatCurrency(order.balance_due)} />
+                  <Detail label="Status" value={order.order_status || 'Order Placed'} />
                 </View>
               </View>
             ))

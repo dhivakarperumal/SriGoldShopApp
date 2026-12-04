@@ -317,8 +317,10 @@ function ActionButton({
 
 export default function Billing({
   onFormVisibilityChange,
+  initialBillId,
 }: {
   onFormVisibilityChange?: (isOpen: boolean) => void;
+  initialBillId?: string | number | null;
 }) {
   const [bills, setBills] = useState<Bill[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -766,6 +768,12 @@ export default function Billing({
     setBillStep(3);
     setShowForm(true);
   };
+
+  useEffect(() => {
+    if (initialBillId == null || bills.length === 0) return;
+    const bill = bills.find(item => String(item.id) === String(initialBillId));
+    if (bill) openEditBill(bill);
+  }, [initialBillId, bills]);
 
   const addProduct = (product: Product) => {
     const price = getProductPrice(product);

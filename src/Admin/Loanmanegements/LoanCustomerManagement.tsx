@@ -26,6 +26,7 @@ type Props = {
   onBack: () => void;
   openCreateOnMount?: boolean;
   onCreateOpened?: () => void;
+  onOpenBilling?: (billId: string | number) => void;
 };
 
 type KycFilter = 'All' | 'Pending' | 'Verified' | 'Rejected';
@@ -42,6 +43,7 @@ function LoanCustomerManagement({
   onBack,
   openCreateOnMount = false,
   onCreateOpened,
+  onOpenBilling,
 }: Props) {
   const [customers, setCustomers] = useState<LoanCustomer[]>([]);
   const [search, setSearch] = useState('');
@@ -165,6 +167,7 @@ function LoanCustomerManagement({
           setDetailsCustomerId(null);
           loadCustomers(true);
         }}
+        onOpenBilling={onOpenBilling}
         onEdit={customer => {
           setEditingCustomer(customer);
           setDetailsCustomerId(null);
