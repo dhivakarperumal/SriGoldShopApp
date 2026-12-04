@@ -18,8 +18,7 @@ import RNFS from 'react-native-fs';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { Alert } from '../../Components/AppAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { errorCodes, isErrorWithCode, keepLocalCopy, pick, types } from '@react-native-documents/picker';
-import FileShare from 'react-native-share';
+import { errorCodes, isErrorWithCode, keepLocalCopy, pick, saveDocuments, types } from '@react-native-documents/picker';
 import api, { API_BASE_URL } from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminStatCard from '../Components/AdminStatCard';
@@ -680,15 +679,16 @@ export default function Billing({
       const filename = `billing-export-${today}.xlsx`;
       exportPath = `${RNFS.CachesDirectoryPath}/${filename}`;
       await RNFS.writeFile(exportPath, bytesToBase64(workbook), 'base64');
-      await FileShare.open({
-        title: 'Share billing Excel export',
-        subject: 'Billing export',
-        url: `file://${exportPath}`,
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        filename,
-        useInternalStorage: true,
+      const [savedFile] = await saveDocuments({
+        sourceUris: [encodeURI(`file://${exportPath}`)],
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        fileName: filename,
+        copy: true,
       });
+      if (savedFile.error) throw new Error(savedFile.error);
+      Alert.alert('Export complete', `${savedFile.name || filename} was saved to your device.`);
     } catch (error) {
+      if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED) return;
       console.error('Failed to export billing Excel:', error);
       Alert.alert('Export failed', getErrorMessage(error, 'Could not export bills to Excel.'));
     } finally {
@@ -2107,7 +2107,7 @@ export default function Billing({
             >
               <Ionicons name="cloud-download-outline" size={18} color="#166534" />
               <Text className="text-xs font-bold text-emerald-800">
-                {isExporting ? 'Preparing…' : 'Export Excel'}
+                {isExporting ? 'Exporting…' : 'Export Excel'}
               </Text>
             </Pressable>
           </View>
