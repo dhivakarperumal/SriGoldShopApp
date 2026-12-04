@@ -298,10 +298,10 @@ function LoanCustomerManagement({
                       <Detail label="Address" value={[customer.address, customer.city, customer.district, customer.state, customer.pincode].filter(Boolean).join(', ')} />
                       <Detail label="Guarantor" value={[customer.guarantor_name, customer.guarantor_mobile].filter(Boolean).join(' · ')} />
                       <Detail label="Occupation" value={customer.occupation} />
-                      <View className="mt-1 flex-row flex-wrap gap-2">
-                        <SmallAction label="View full details" onPress={() => setDetailsCustomerId(customer.id)} />
+                      <View className="mt-1 flex-row flex-nowrap justify-end gap-2">
+                        <SmallAction label="View details" onPress={() => setDetailsCustomerId(customer.id)} />
                         {customer.kyc_status !== 'Verified' ? (
-                          <SmallAction label={verifyingCustomerId === customer.id ? 'Verifying…' : 'Verify KYC'} disabled={verifyingCustomerId !== null} onPress={() => handleVerify(customer)} />
+                          <SmallAction label={verifyingCustomerId === customer.id ? 'Verifying…' : 'Verify'} disabled={verifyingCustomerId !== null} onPress={() => handleVerify(customer)} />
                         ) : null}
                         <SmallAction label="Edit" onPress={() => { setEditingCustomer(customer); setIsFormOpen(true); }} />
                         <SmallAction label="Delete" danger onPress={() => handleDelete(customer)} />
@@ -418,10 +418,10 @@ function SmallAction({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      className={`min-w-[30%] flex-1 flex-row items-center justify-center rounded-xl border px-2 py-2.5 ${buttonClass} ${disabled ? 'opacity-50' : ''}`}
+      className={`flex-none flex-row items-center justify-center rounded-xl border px-2.5 py-2.5 ${buttonClass} ${disabled ? 'opacity-50' : ''}`}
     >
       <Ionicons name={icon} size={15} color={textColor} />
-      <Text className="ml-1.5 flex-1 text-center text-[10px] font-extrabold" style={{ color: textColor }}>
+      <Text numberOfLines={1} className="ml-1.5 text-[10px] font-extrabold" style={{ color: textColor }}>
         {label}
       </Text>
     </Pressable>
