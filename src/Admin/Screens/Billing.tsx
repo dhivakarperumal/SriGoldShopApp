@@ -583,6 +583,7 @@ export default function Billing({
   const exportBills = async () => {
     if (!filteredBills.length || isExporting || isImporting) return;
     setIsExporting(true);
+    let exportPath: string | null = null;
     try {
       const billRows: unknown[][] = [[
         'Bill ID', 'Invoice No', 'Created At', 'Payment Type', 'Payment Method', 'Subtotal', 'Discount Amount',
@@ -677,12 +678,12 @@ export default function Billing({
       ]);
       const today = new Date().toLocaleDateString('en-CA');
       const filename = `billing-export-${today}.xlsx`;
-      const filePath = `${RNFS.CachesDirectoryPath}/${filename}`;
-      await RNFS.writeFile(filePath, bytesToBase64(workbook), 'base64');
+      exportPath = `${RNFS.CachesDirectoryPath}/${filename}`;
+      await RNFS.writeFile(exportPath, bytesToBase64(workbook), 'base64');
       await FileShare.open({
         title: 'Share billing Excel export',
         subject: 'Billing export',
-        url: `file://${filePath}`,
+        url: `file://${exportPath}`,
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         filename,
         useInternalStorage: true,
@@ -691,6 +692,13 @@ export default function Billing({
       console.error('Failed to export billing Excel:', error);
       Alert.alert('Export failed', getErrorMessage(error, 'Could not export bills to Excel.'));
     } finally {
+      if (exportPath) {
+        try {
+          if (await RNFS.exists(exportPath)) await RNFS.unlink(exportPath);
+        } catch (cleanupError) {
+          console.warn('Could not remove temporary billing export:', cleanupError);
+        }
+      }
       setIsExporting(false);
     }
   };
@@ -707,6 +715,7 @@ export default function Billing({
     }
 
     setIsImporting(true);
+    let localImportPath: string | null = null;
     try {
       const [file] = await pick({
         type: [types.xlsx],
@@ -735,14 +744,14 @@ export default function Billing({
       if (copy.status !== 'success') {
         throw new Error(copy.copyError || 'Could not access the selected Excel file.');
       }
-      const localPath = copy.localUri.startsWith('file://')
+      localImportPath = copy.localUri.startsWith('file://')
         ? decodeURIComponent(copy.localUri.slice('file://'.length))
         : copy.localUri;
-      const fileInfo = await RNFS.stat(localPath);
+      const fileInfo = await RNFS.stat(localImportPath);
       if (Number(fileInfo.size) > 10 * 1024 * 1024) {
         throw new Error('The Excel file must be smaller than 10 MB.');
       }
-      const fileBase64 = await RNFS.readFile(localPath, 'base64');
+      const fileBase64 = await RNFS.readFile(localImportPath, 'base64');
       const rows = readXlsxRows(base64ToBytes(fileBase64), 'Bill Import Template');
       const entries = getBillImportEntries(rows, catalog);
       const confirmed = await new Promise<boolean>(resolve => {
@@ -782,6 +791,13 @@ export default function Billing({
       console.error('Failed to import billing Excel:', error);
       Alert.alert('Import failed', getErrorMessage(error, 'Could not import the Excel file.'));
     } finally {
+      if (localImportPath) {
+        try {
+          if (await RNFS.exists(localImportPath)) await RNFS.unlink(localImportPath);
+        } catch (cleanupError) {
+          console.warn('Could not remove temporary billing import:', cleanupError);
+        }
+      }
       setIsImporting(false);
     }
   };

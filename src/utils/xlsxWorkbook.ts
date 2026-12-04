@@ -120,13 +120,14 @@ export function bytesToBase64(bytes: Uint8Array): string {
 
 export function base64ToBytes(base64: string): Uint8Array {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const normalized = base64.replace(/[^A-Za-z0-9+\/]/g, '').replace(/=+$/, '');
+  const normalized = base64.replace(/\s/g, '');
   const bytes: number[] = [];
   let buffer = 0;
   let bitsAvailable = 0;
   for (const character of normalized) {
+    if (character === '=') break;
     const value = alphabet.indexOf(character);
-    if (value < 0) continue;
+    if (value < 0) throw new Error('The selected Excel file has invalid base64 data.');
     buffer = buffer * 64 + value;
     bitsAvailable += 6;
     if (bitsAvailable >= 8) {
