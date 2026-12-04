@@ -14,9 +14,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import RNFS from 'react-native-fs';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { Alert } from '../../Components/AppAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { errorCodes, isErrorWithCode, keepLocalCopy, pick, types } from '@react-native-documents/picker';
+import FileShare from 'react-native-share';
 import api, { API_BASE_URL } from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminStatCard from '../Components/AdminStatCard';
@@ -26,6 +29,8 @@ import {
 } from '../MorePages/receiptSettings';
 import { createBillPrintHtml } from './billPrint';
 import { printHtmlDocument } from './nativePrint';
+import { BILL_IMPORT_HEADERS, getBillImportEntries } from './billingImport';
+import { base64ToBytes, bytesToBase64, createXlsxBytes, readXlsxRows } from '../../utils/xlsxWorkbook';
 
 type RecordValue = Record<string, unknown>;
 type Product = RecordValue & {
@@ -332,11 +337,14 @@ export default function Billing({
   const [accounts, setAccounts] = useState<FundAccount[]>([]);
   const [loadError, setLoadError] = useState('');
   const [catalogError, setCatalogError] = useState('');
+  const [isCatalogLoading, setIsCatalogLoading] = useState(true);
   const [ratesError, setRatesError] = useState('');
   const [accountError, setAccountError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [printingBillId, setPrintingBillId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'ALL' | 'FULL_PAYMENT' | 'EXCHANGE_GOLD'>('ALL');
@@ -384,6 +392,7 @@ export default function Billing({
   }, []);
 
   const loadCatalog = useCallback(async () => {
+    setIsCatalogLoading(true);
     setCatalogError('');
     try {
       const firstResponse = await api.get('/products', {
@@ -434,6 +443,8 @@ export default function Billing({
     } catch (error) {
       console.error('Failed to load billing product catalog:', error);
       setCatalogError(getErrorMessage(error, 'Could not load products.'));
+    } finally {
+      setIsCatalogLoading(false);
     }
   }, []);
 
@@ -568,6 +579,212 @@ export default function Billing({
       ].some(value => String(value ?? '').toLowerCase().includes(query));
     });
   }, [bills, paymentFilter, search]);
+
+  const exportBills = async () => {
+    if (!filteredBills.length || isExporting || isImporting) return;
+    setIsExporting(true);
+    try {
+      const billRows: unknown[][] = [[
+        'Bill ID', 'Invoice No', 'Created At', 'Payment Type', 'Payment Method', 'Subtotal', 'Discount Amount',
+        'GST Amount', 'Total Amount', 'Paid Amount', 'Balance Due', 'Customers JSON',
+        'Products JSON', 'Exchanges JSON',
+      ]];
+      const customerRows: unknown[][] = [['Invoice No', 'Name', 'Phone', 'Email', 'Address']];
+      const productRows: unknown[][] = [[
+        'Invoice No', 'Product ID', 'Product Name', 'SKU', 'Category', 'Purity', 'Gross Weight',
+        'Net Gold Weight', 'Making Charge Type', 'Making Charge', 'Rate per Gram', 'Gold Value',
+        'MRP', 'Offer Type', 'Offer Price', 'Discount Amount', 'Tax Amount', 'Final Price',
+      ]];
+      const exchangeRows: unknown[][] = [[
+        'Invoice No', 'Product Name', 'Category', 'Metal Type', 'Purity', 'Weight',
+        'Wastage Weight', 'Net Weight', 'Rate', 'Rate Unit', 'Credit Amount',
+      ]];
+
+      filteredBills.forEach(bill => {
+        const billCustomers = decodeArray<RecordValue>(bill.customers);
+        const billProducts = decodeArray<RecordValue>(bill.products);
+        const billExchanges = decodeArray<RecordValue>(bill.exchanges);
+        billRows.push([
+          bill.id,
+          bill.invoice_no ?? '',
+          bill.created_at ? String(bill.created_at) : '',
+          bill.payment_type ?? '',
+          bill.payment_method || 'Not specified',
+          getNumber(bill.sub_total),
+          getNumber(bill.discount_amount),
+          getNumber(bill.gst_amount),
+          getNumber(bill.total_amount),
+          getNumber(bill.paid_amount),
+          getNumber(bill.balance_due),
+          JSON.stringify(billCustomers),
+          JSON.stringify(billProducts),
+          JSON.stringify(billExchanges),
+        ]);
+        billCustomers.forEach(customerRow => {
+          customerRows.push([
+            bill.invoice_no ?? '',
+            customerRow.name ?? '',
+            customerRow.phone ?? '',
+            customerRow.email ?? '',
+            customerRow.address ?? '',
+          ]);
+        });
+        billProducts.forEach(product => {
+          productRows.push([
+            bill.invoice_no ?? '',
+            product.product_id ?? '',
+            product.product_name ?? '',
+            product.sku ?? product.product_code ?? '',
+            product.category ?? '',
+            product.purity ?? '',
+            product.gross_weight ?? '',
+            product.net_gold_weight ?? '',
+            product.making_charge_type ?? '',
+            product.making_charge ?? '',
+            product.rate_per_gram ?? '',
+            product.gold_value ?? '',
+            product.mrp ?? '',
+            product.offer_type ?? '',
+            product.offer_price ?? '',
+            product.discount_amount ?? '',
+            product.tax_amount ?? '',
+            product.price ?? '',
+          ]);
+        });
+        billExchanges.forEach(exchange => {
+          exchangeRows.push([
+            bill.invoice_no ?? '',
+            exchange.product_name ?? '',
+            exchange.category ?? '',
+            exchange.metal_type ?? '',
+            exchange.purity ?? '',
+            exchange.weight ?? '',
+            exchange.wastage_weight ?? '',
+            exchange.net_weight ?? '',
+            exchange.rate_per_unit ?? '',
+            exchange.rate_unit ?? '',
+            exchange.credit_amount ?? '',
+          ]);
+        });
+      });
+
+      const workbook = createXlsxBytes([
+        { name: 'Bills', rows: billRows },
+        { name: 'Customers', rows: customerRows },
+        { name: 'Products', rows: productRows },
+        { name: 'Exchanges', rows: exchangeRows },
+        { name: 'Bill Import Template', rows: [BILL_IMPORT_HEADERS] },
+      ]);
+      const today = new Date().toLocaleDateString('en-CA');
+      const filename = `billing-export-${today}.xlsx`;
+      const filePath = `${RNFS.CachesDirectoryPath}/${filename}`;
+      await RNFS.writeFile(filePath, bytesToBase64(workbook), 'base64');
+      await FileShare.open({
+        title: 'Share billing Excel export',
+        subject: 'Billing export',
+        url: `file://${filePath}`,
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        filename,
+        useInternalStorage: true,
+      });
+    } catch (error) {
+      console.error('Failed to export billing Excel:', error);
+      Alert.alert('Export failed', getErrorMessage(error, 'Could not export bills to Excel.'));
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const importBillsFromExcel = async () => {
+    if (isImporting || isCatalogLoading) return;
+    if (catalogError) {
+      Alert.alert('Product catalog unavailable', catalogError);
+      return;
+    }
+    if (!catalog.some(product => product.status === 'Active')) {
+      Alert.alert('No active products', 'Add or activate at least one product before importing bills.');
+      return;
+    }
+
+    setIsImporting(true);
+    try {
+      const [file] = await pick({
+        type: [types.xlsx],
+        allowMultiSelection: false,
+        allowVirtualFiles: true,
+      });
+      if (!file) return;
+      if (!file.hasRequestedType) {
+        throw new Error('Choose an .xlsx billing import workbook.');
+      }
+      if (file.size != null && file.size > 10 * 1024 * 1024) {
+        throw new Error('The Excel file must be smaller than 10 MB.');
+      }
+      if (file.isVirtual && !file.convertibleToMimeTypes?.some(item => item.mimeType === types.xlsx)) {
+        throw new Error('This virtual document cannot be imported as an Excel workbook.');
+      }
+
+      const [copy] = await keepLocalCopy({
+        files: [{
+          uri: file.uri,
+          fileName: file.name || `billing-import-${Date.now()}.xlsx`,
+          ...(file.isVirtual ? { convertVirtualFileToType: types.xlsx } : {}),
+        }],
+        destination: 'cachesDirectory',
+      });
+      if (copy.status !== 'success') {
+        throw new Error(copy.copyError || 'Could not access the selected Excel file.');
+      }
+      const localPath = copy.localUri.startsWith('file://')
+        ? decodeURIComponent(copy.localUri.slice('file://'.length))
+        : copy.localUri;
+      const fileInfo = await RNFS.stat(localPath);
+      if (Number(fileInfo.size) > 10 * 1024 * 1024) {
+        throw new Error('The Excel file must be smaller than 10 MB.');
+      }
+      const fileBase64 = await RNFS.readFile(localPath, 'base64');
+      const rows = readXlsxRows(base64ToBytes(fileBase64), 'Bill Import Template');
+      const entries = getBillImportEntries(rows, catalog);
+      const confirmed = await new Promise<boolean>(resolve => {
+        Alert.alert(
+          'Confirm bill import',
+          `Import ${entries.length} new bill${entries.length === 1 ? '' : 's'}? Imported bills use current catalog prices, receive new invoice numbers, and start with zero paid. Existing bills will not be changed.`,
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Import bills', onPress: () => resolve(true) },
+          ],
+        );
+      });
+      if (!confirmed) return;
+
+      const failures: string[] = [];
+      let importedCount = 0;
+      for (const entry of entries) {
+        try {
+          await api.post('/billings', entry.payload);
+          importedCount += 1;
+        } catch (error) {
+          console.error(`Failed to import billing row ${entry.rowNumber}:`, error);
+          failures.push(`Row ${entry.rowNumber}: ${getErrorMessage(error, 'Import failed.')}`);
+        }
+      }
+      if (importedCount > 0) await loadBills();
+      if (failures.length) {
+        Alert.alert(
+          'Bill import incomplete',
+          `Imported ${importedCount} of ${entries.length} bills. ${failures.slice(0, 3).join(' ')}${failures.length > 3 ? ` ${failures.length - 3} more row(s) failed.` : ''}`,
+        );
+      } else {
+        Alert.alert('Import complete', `Imported ${importedCount} new bill${importedCount === 1 ? '' : 's'}.`);
+      }
+    } catch (error) {
+      if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED) return;
+      console.error('Failed to import billing Excel:', error);
+      Alert.alert('Import failed', getErrorMessage(error, 'Could not import the Excel file.'));
+    } finally {
+      setIsImporting(false);
+    }
+  };
 
   const totalBilled = bills.reduce((sum, bill) => sum + getNumber(bill.total_amount), 0);
   const todayKey = new Date().toLocaleDateString('en-CA');
@@ -1852,6 +2069,32 @@ export default function Billing({
             ))}
           </View>
           <ActionButton label="+ New bill" onPress={openNewBill} />
+          <View className="flex-row gap-2">
+            <Pressable
+              onPress={importBillsFromExcel}
+              disabled={isImporting || isExporting || isCatalogLoading}
+              className="min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 disabled:opacity-50"
+              accessibilityRole="button"
+              accessibilityLabel="Import bills from Excel"
+            >
+              <Ionicons name="cloud-upload-outline" size={18} color="#334155" />
+              <Text className="text-xs font-bold text-slate-700">
+                {isImporting ? 'Importing…' : isCatalogLoading ? 'Loading products…' : 'Import Excel'}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={exportBills}
+              disabled={!filteredBills.length || isImporting || isExporting}
+              className="min-h-11 flex-1 flex-row items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 disabled:opacity-50"
+              accessibilityRole="button"
+              accessibilityLabel="Export filtered bills to Excel"
+            >
+              <Ionicons name="cloud-download-outline" size={18} color="#166534" />
+              <Text className="text-xs font-bold text-emerald-800">
+                {isExporting ? 'Preparing…' : 'Export Excel'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {loadError ? (
