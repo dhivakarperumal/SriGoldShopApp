@@ -14,6 +14,7 @@ import RNFS from 'react-native-fs';
 import FileShare from 'react-native-share';
 import { Alert } from '../../Components/AppAlert';
 import api from '../../api';
+import AdminStatCard from '../Components/AdminStatCard';
 import { printHtmlDocument } from '../Screens/nativePrint';
 import { strToU8, zipSync } from 'fflate';
 
@@ -210,6 +211,14 @@ const FILTER_OPTIONS: Record<string, string[]> = {
   billing: ['Received', 'Refunded', 'Pending'],
 };
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Other'];
+const STAT_TONES = ['green', 'blue', 'purple', 'wine'] as const;
+
+const getMetricIcon = (key: string) => {
+  if (key.includes('overdue') || key.includes('outstanding') || key.includes('pending')) return 'alert';
+  if (key.includes('paid') || key.includes('payment') || key.includes('collection')) return 'credit';
+  if (key.includes('amount') || key.includes('balance') || key.includes('payable')) return 'fund';
+  return 'list';
+};
 
 const numberValue = (value: unknown): number => {
   const parsed = Number(value);
@@ -753,20 +762,18 @@ function Report({ onBack }: Props) {
             </View>
 
             <View className="flex-row flex-wrap justify-between">
-              {config.metrics.map((metric, index) => {
-                const tones = ['green', 'blue', 'purple', 'wine'] as const;
-                return (
-                  <View key={metric.key} className="w-[48.5%]">
-                    <MetricCard
-                      label={metric.label}
-                      value={metric.type === 'currency'
-                        ? formatCurrency(report.summary[metric.key])
-                        : numberValue(report.summary[metric.key]).toLocaleString('en-IN')}
-                      tone={tones[index % tones.length]}
-                    />
-                  </View>
-                );
-              })}
+              {config.metrics.map((metric, index) => (
+                <AdminStatCard
+                  key={metric.key}
+                  label={metric.label}
+                  value={metric.type === 'currency'
+                    ? formatCurrency(report.summary[metric.key])
+                    : numberValue(report.summary[metric.key])}
+                  icon={getMetricIcon(metric.key)}
+                  tone={STAT_TONES[index % STAT_TONES.length]}
+                  detail={metric.type === 'currency' ? 'Financial summary' : 'Record count'}
+                />
+              ))}
             </View>
 
             <View className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -913,34 +920,6 @@ function ActionButton({
     >
       <Text className="text-xs font-bold text-white">{label}</Text>
     </Pressable>
-  );
-}
-
-function MetricCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone: 'green' | 'blue' | 'purple' | 'wine';
-}) {
-  const colors = {
-    green: { border: '#A7F3D0', background: '#ECFDF5', text: '#065F46' },
-    blue: { border: '#BAE6FD', background: '#F0F9FF', text: '#075985' },
-    purple: { border: '#E9D5FF', background: '#FAF5FF', text: '#6B21A8' },
-    wine: { border: '#FECDD3', background: '#FFF1F2', text: '#9F1239' },
-  }[tone];
-  return (
-    <View
-      className="mb-3 min-h-[104px] justify-between rounded-2xl border p-3"
-      style={{ borderColor: colors.border, backgroundColor: colors.background }}
-    >
-      <Text className="text-xs font-semibold text-slate-600" numberOfLines={2}>{label}</Text>
-      <Text className="mt-2 text-lg font-extrabold" style={{ color: colors.text }} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-    </View>
   );
 }
 
