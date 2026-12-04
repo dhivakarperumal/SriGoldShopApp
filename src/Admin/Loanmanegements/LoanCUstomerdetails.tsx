@@ -642,7 +642,7 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
             </Text>
           ) : (
             takeOrdersForCustomer.map(order => (
-              <View key={String(order.id)} className="gap-2 rounded-xl border border-[#F0E4C8] bg-white p-3">
+              <View key={String(order.id)} className="gap-3 rounded-xl border border-[#F0E4C8] bg-white p-3.5">
                 <View className="flex-row items-start justify-between">
                   <View className="min-w-0 flex-1">
                     <Text className="text-sm font-bold text-primary">
@@ -656,10 +656,20 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
                     {formatCurrency(order.total_amount)}
                   </Text>
                 </View>
-                <View className="flex-row flex-wrap justify-between gap-2">
-                  <Detail label="Paid" value={formatCurrency(order.paid_amount ?? order.advance_amount)} />
-                  <Detail label="Due" value={formatCurrency(order.balance_due)} />
-                  <Detail label="Status" value={order.order_status || 'Order Placed'} />
+                <View className="gap-2 border-t border-[#F0E4C8] pt-3">
+                  <OrderSummaryRow
+                    label="Paid"
+                    value={formatCurrency(order.paid_amount ?? order.advance_amount)}
+                  />
+                  <OrderSummaryRow label="Due" value={formatCurrency(order.balance_due)} />
+                  <View className="flex-row items-center justify-between">
+                    <Text className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                      Status
+                    </Text>
+                    <Text className="rounded-full bg-[#F6F0DF] px-2.5 py-1 text-[10px] font-extrabold text-[#064A36]">
+                      {order.order_status || 'Order Placed'}
+                    </Text>
+                  </View>
                 </View>
               </View>
             ))
@@ -803,6 +813,15 @@ function Detail({ label, value }: { label: string; value?: string | number | nul
         <Text className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</Text>
         <Text className="mt-1 text-sm font-bold text-slate-900">{value || '—'}</Text>
       </View>
+    </View>
+  );
+}
+
+function OrderSummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="flex-row items-center justify-between">
+      <Text className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</Text>
+      <Text className="text-xs font-bold text-slate-800">{value}</Text>
     </View>
   );
 }
