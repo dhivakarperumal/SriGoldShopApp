@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Alert } from '../../Components/AppAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import PulseFab from '../Componets/PulseFab';
@@ -178,8 +179,8 @@ function LoanCustomerManagement({
   }
 
   return (
-    <View className="flex-1 bg-background">
-      <View className="h-14 flex-row items-center bg-primary px-4">
+    <View className="flex-1 bg-[#FCF8ED]">
+      <View className="h-14 flex-row items-center border-b-2 border-[#D6B95E] bg-[#004632] px-4">
         <Pressable
           onPress={onBack}
           accessibilityRole="button"
@@ -214,14 +215,14 @@ function LoanCustomerManagement({
             <AdminStatCard label="KYC verified" value={verifiedCount} icon="check" tone="blue" columns={3} />
             <AdminStatCard label="KYC pending" value={pendingCount} icon="clock" tone="purple" columns={3} />
           </View>
-          <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+          <View className="gap-3 rounded-2xl border border-[#E8D39D] bg-[#FFFCF5] p-3 shadow-sm">
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Search name, code, mobile, city..."
               placeholderTextColor="#94A3B8"
               accessibilityLabel="Search loan customers"
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800"
+              className="rounded-xl border border-[#E9DFC8] bg-white px-3.5 py-3 text-sm text-slate-800"
             />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
               {(['All', 'Pending', 'Verified', 'Rejected'] as KycFilter[]).map(status => (
@@ -230,7 +231,7 @@ function LoanCustomerManagement({
                   onPress={() => setKycFilter(status)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: kycFilter === status }}
-                  className={`rounded-full border px-3.5 py-2 ${kycFilter === status ? 'border-primary bg-primary' : 'border-slate-200 bg-white'}`}
+                  className={`rounded-full border px-3.5 py-2 ${kycFilter === status ? 'border-[#064A36] bg-[#064A36]' : 'border-[#E9DFC8] bg-white'}`}
                 >
                   <Text className={`text-xs font-bold ${kycFilter === status ? 'text-white' : 'text-slate-600'}`}>{status}</Text>
                 </Pressable>
@@ -259,40 +260,45 @@ function LoanCustomerManagement({
             filteredCustomers.map(customer => {
               const expanded = String(expandedCustomerId) === String(customer.id);
               return (
-                <View key={String(customer.id)} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <View key={String(customer.id)} className="relative overflow-hidden rounded-2xl border border-[#E8D39D] bg-[#FFFDF8] shadow-sm">
+                  <View className="absolute bottom-4 left-0 top-4 w-1 rounded-r-full bg-[#064A36]" />
                   <Pressable
                     onPress={() => setExpandedCustomerId(expanded ? null : customer.id)}
                     accessibilityRole="button"
                     accessibilityLabel={`View loan customer ${customer.full_name}`}
                     accessibilityState={{ expanded }}
-                    className="flex-row items-center p-4"
+                    className="flex-row items-start p-4 pl-5"
                   >
-                    <View className="mr-3 h-14 w-14 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50">
-                      <Text className="text-xl font-extrabold text-primary">{customer.full_name.trim().charAt(0).toUpperCase()}</Text>
+                    <View className="mr-3 h-16 w-16 items-center justify-center rounded-full border border-[#DCECD7] bg-[#EAF5E8]">
+                      <Text className="text-2xl font-extrabold text-[#064A36]">{customer.full_name.trim().charAt(0).toUpperCase()}</Text>
                     </View>
                     <View className="min-w-0 flex-1">
-                      <Text className="text-[15px] font-extrabold text-slate-900" numberOfLines={1}>{customer.full_name}</Text>
-                      <Text className="mt-1 text-xs font-medium text-slate-500" numberOfLines={1}>
-                        {customer.customer_code || 'Borrower'}{customer.mobile ? ` · ${customer.mobile}` : ''}
-                      </Text>
-                      <Text className="mt-1 text-[11px] text-slate-500" numberOfLines={1}>
-                        {[customer.city, customer.district].filter(Boolean).join(', ') || 'Location not provided'}
-                      </Text>
-                    </View>
-                    <View className={`ml-2 rounded-full px-2.5 py-1.5 ${customer.kyc_status === 'Verified' ? 'bg-emerald-50' : customer.kyc_status === 'Rejected' ? 'bg-rose-50' : 'bg-amber-50'}`}>
-                      <Text className={`text-[10px] font-extrabold ${customer.kyc_status === 'Verified' ? 'text-emerald-700' : customer.kyc_status === 'Rejected' ? 'text-rose-700' : 'text-amber-700'}`}>
-                        {customer.kyc_status || 'Pending'}
-                      </Text>
+                      <View className="flex-row items-start justify-between gap-2">
+                        <Text className="min-w-0 flex-1 text-[15px] font-extrabold text-[#064A36]" numberOfLines={1}>{customer.full_name}</Text>
+                        <KycStatusBadge status={customer.kyc_status || 'Pending'} />
+                      </View>
+                      <View className="mt-1.5 flex-row items-center">
+                        <Ionicons name="card-outline" size={14} color="#315C50" />
+                        <Text className="ml-1.5 flex-1 text-xs font-medium text-slate-600" numberOfLines={1}>
+                          {customer.customer_code || 'Borrower'}{customer.mobile ? ` · ${customer.mobile}` : ''}
+                        </Text>
+                      </View>
+                      <View className="mt-1 flex-row items-center">
+                        <Ionicons name="location" size={14} color="#315C50" />
+                        <Text className="ml-1.5 flex-1 text-[11px] text-slate-600" numberOfLines={1}>
+                          {[customer.city, customer.district].filter(Boolean).join(', ') || 'Location not provided'}
+                        </Text>
+                      </View>
                     </View>
                   </Pressable>
                   {expanded ? (
-                    <View className="gap-2 border-t border-slate-100 p-4">
+                    <View className="gap-3 border-t border-[#EFE4C9] bg-[#FFFCF5] p-4">
                       <Detail label="Alternate mobile" value={customer.alternate_mobile} />
                       <Detail label="Email" value={customer.email} />
                       <Detail label="Address" value={[customer.address, customer.city, customer.district, customer.state, customer.pincode].filter(Boolean).join(', ')} />
                       <Detail label="Guarantor" value={[customer.guarantor_name, customer.guarantor_mobile].filter(Boolean).join(' · ')} />
                       <Detail label="Occupation" value={customer.occupation} />
-                      <View className="mt-2 flex-row flex-wrap gap-2">
+                      <View className="mt-1 flex-row flex-wrap gap-2">
                         <SmallAction label="View full details" onPress={() => setDetailsCustomerId(customer.id)} />
                         {customer.kyc_status !== 'Verified' ? (
                           <SmallAction label={verifyingCustomerId === customer.id ? 'Verifying…' : 'Verify KYC'} disabled={verifyingCustomerId !== null} onPress={() => handleVerify(customer)} />
@@ -331,10 +337,48 @@ function Summary({ label, value }: { label: string; value: number }) {
 }
 
 function Detail({ label, value }: { label: string; value?: string | null }) {
+  const icon = label === 'Email'
+    ? 'mail-outline'
+    : label === 'Address'
+      ? 'location-outline'
+      : label === 'Guarantor'
+        ? 'people-outline'
+        : label === 'Occupation'
+          ? 'briefcase-outline'
+          : 'call-outline';
   return (
-    <View className="flex-row">
-      <Text className="w-28 text-xs font-semibold text-slate-500">{label}</Text>
-      <Text className="flex-1 text-xs text-slate-800">{value || '—'}</Text>
+    <View className="flex-row items-start">
+      <Ionicons name={icon} size={15} color="#315C50" />
+      <Text className="ml-2 w-24 text-xs font-medium text-slate-600">{label}</Text>
+      <Text className="mx-2 text-xs text-slate-400">:</Text>
+      <Text className="flex-1 text-xs font-medium text-slate-800">{value || '—'}</Text>
+    </View>
+  );
+}
+
+function KycStatusBadge({ status }: { status: string }) {
+  const normalizedStatus = status.toLowerCase();
+  const verified = normalizedStatus === 'verified';
+  const rejected = normalizedStatus === 'rejected';
+  const icon = verified ? 'checkmark-circle' : rejected ? 'close-circle' : 'time-outline';
+  const badgeBackground = verified
+    ? 'bg-[#E6F5DD]'
+    : rejected
+      ? 'bg-rose-50'
+      : 'bg-amber-50';
+  const badgeText = verified
+    ? 'text-[#17652F]'
+    : rejected
+      ? 'text-rose-700'
+      : 'text-amber-800';
+  const iconColor = verified ? '#17652F' : rejected ? '#BE123C' : '#A66B00';
+
+  return (
+    <View className={`flex-row items-center rounded-full px-2.5 py-1.5 ${badgeBackground}`}>
+      <Ionicons name={icon} size={14} color={iconColor} />
+      <Text className={`ml-1 text-[10px] font-extrabold ${badgeText}`}>
+        {status}
+      </Text>
     </View>
   );
 }
@@ -350,9 +394,36 @@ function SmallAction({
   danger?: boolean;
   disabled?: boolean;
 }) {
+  const icon = label.toLowerCase().includes('delete')
+    ? 'trash-outline'
+    : label.toLowerCase().includes('edit')
+      ? 'create-outline'
+      : label.toLowerCase().includes('verify') || label.toLowerCase().includes('verifying')
+        ? 'shield-checkmark-outline'
+        : 'eye-outline';
+  const buttonClass = danger
+    ? 'border-rose-200 bg-rose-50'
+    : label.toLowerCase().includes('edit')
+      ? 'border-[#F2DDA9] bg-[#FFF2D4]'
+      : 'border-[#D8EBCF] bg-[#EAF5E5]';
+  const textColor = danger
+    ? '#BE123C'
+    : label.toLowerCase().includes('edit')
+      ? '#946200'
+      : '#176239';
+
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} className={`rounded-lg px-3 py-2 ${danger ? 'bg-rose-50' : 'bg-emerald-50'} ${disabled ? 'opacity-50' : ''}`}>
-      <Text className={`text-xs font-bold ${danger ? 'text-rose-700' : 'text-primary'}`}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      className={`min-w-[30%] flex-1 flex-row items-center justify-center rounded-xl border px-2 py-2.5 ${buttonClass} ${disabled ? 'opacity-50' : ''}`}
+    >
+      <Ionicons name={icon} size={15} color={textColor} />
+      <Text className="ml-1.5 flex-1 text-center text-[10px] font-extrabold" style={{ color: textColor }}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
