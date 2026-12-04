@@ -54,9 +54,13 @@ type Filters = {
   status: string;
   paymentMethod: string;
 };
-type Props = { onBack: () => void };
+type Props = {
+  onBack: () => void;
+  onOpenLoanDetails: (loanId: string | number) => void;
+};
 
 const PAGE_SIZE = 25;
+const LOAN_PAGE_SIZE = 10;
 const INITIAL_FILTERS: Filters = {
   search: '',
   startDate: '',
@@ -273,12 +277,12 @@ const formatValue = (value: unknown, type?: ValueType): string => {
 
 function LoanReportCard({
   row,
-  columns,
   reportType,
+  onOpenLoanDetails,
 }: {
   row: ReportRecord;
-  columns: Column[];
   reportType: Exclude<ReportType, 'billing' | 'dealers'>;
+  onOpenLoanDetails: (loanId: string | number) => void;
 }) {
   const customerValue = recordValue(row, 'customer_name');
   const customerName = customerValue == null || customerValue === ''
@@ -299,31 +303,21 @@ function LoanReportCard({
     : row.outstanding_amount != null
       ? 'outstanding_amount'
       : 'loan_amount';
+  const loanId = row.id ?? row.loan_id;
   const statusTone = status.toLowerCase().includes('overdue')
     ? { container: 'bg-rose-100', text: 'text-rose-800', icon: '#BE123C', iconName: 'alert-circle' as const }
     : status.toLowerCase().includes('pending') || status.toLowerCase().includes('processing')
       ? { container: 'bg-amber-100', text: 'text-amber-800', icon: '#A16207', iconName: 'time' as const }
       : { container: 'bg-[#E8F3D8]', text: 'text-[#075B3A]', icon: '#075B3A', iconName: 'checkmark-circle' as const };
-  const hiddenKeys = new Set([
-    'loan_number',
-    'customer_name',
-    'customer_mobile',
-    'loan_status',
-    'final_status',
-    dateKey,
-    amountKey,
-  ]);
-  const detailColumns = columns.filter(column => !hiddenKeys.has(column.key));
-
   return (
-    <View className="overflow-hidden rounded-2xl border border-[#F0E2C2] bg-[#FFFCF5] p-3 shadow-sm">
+    <View className="overflow-hidden rounded-[18px] border border-[#F0E2C2] bg-[#FFFCF5] shadow-sm">
       <View className="flex-row items-start justify-between gap-2">
-        <View className="rounded-br-2xl rounded-tl-xl bg-[#075B3A] px-3 py-2">
+        <View className="rounded-br-[24px] rounded-tl-[18px] bg-[#075B3A] px-4 py-2">
           <Text className="text-xs font-extrabold text-white" numberOfLines={1}>
             {formatValue(recordValue(row, 'loan_number'))}
           </Text>
         </View>
-        <View className={`flex-row items-center gap-1 rounded-full px-2.5 py-1.5 ${statusTone.container}`}>
+        <View className={`mr-2 mt-1 flex-row items-center gap-1 rounded-full px-2.5 py-1.5 ${statusTone.container}`}>
           <Ionicons name={statusTone.iconName} size={14} color={statusTone.icon} />
           <Text className={`text-[10px] font-bold ${statusTone.text}`} numberOfLines={1}>
             {status}
@@ -331,20 +325,29 @@ function LoanReportCard({
         </View>
       </View>
 
-      <View className="mt-3 flex-row items-center">
+      <View className="mx-3 mt-2 flex-row items-center border-b border-[#F0E8D8] pb-2.5">
         <View className="h-10 w-10 items-center justify-center rounded-full bg-[#EAF2D4]">
           <Text className="text-base font-extrabold text-[#075B3A]">{initial}</Text>
         </View>
-        <View className="min-w-0 flex-1 pl-2.5">
+        <View className="min-w-0 flex-1 gap-1 pl-2.5">
           <Text className="text-xs font-extrabold text-slate-900" numberOfLines={1}>
             {customerName}
           </Text>
-          <Text className="mt-1 text-[10px] text-slate-600" numberOfLines={1}>
-            {formatValue(recordValue(row, dateKey), 'date')}
-          </Text>
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name="calendar" size={13} color="#075B3A" />
+            <Text className="text-[11px] font-medium text-slate-700" numberOfLines={1}>
+              {formatValue(recordValue(row, dateKey), 'date')}
+            </Text>
+          </View>
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name="cash-outline" size={13} color="#075B3A" />
+            <Text className="text-[11px] font-bold text-slate-800" numberOfLines={1}>
+              {formatValue(recordValue(row, amountKey), 'currency')}
+            </Text>
+          </View>
         </View>
         <View className="mx-2.5 w-px self-stretch bg-[#EFC77A]" />
-        <View className="min-w-0 flex-1 gap-1.5">
+        <View className="min-w-0 flex-1 gap-2">
           <View className="flex-row items-center gap-1.5">
             <Ionicons name="call" size={13} color="#075B3A" />
             <Text className="flex-1 text-[11px] font-bold text-slate-800" numberOfLines={1}>
@@ -360,18 +363,22 @@ function LoanReportCard({
         </View>
       </View>
 
-      {detailColumns.length ? (
-        <View className="mt-3 flex-row flex-wrap border-t border-[#F0E8D8] pt-2">
-          {detailColumns.map(column => (
-            <View key={column.key} className="w-1/2 py-1 pr-2">
-              <Text className="text-[10px] text-slate-500" numberOfLines={1}>{column.label}</Text>
-              <Text className="mt-0.5 text-xs font-bold text-slate-800" numberOfLines={1}>
-                {formatValue(recordValue(row, column.key), column.type)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <View className="items-end px-3 py-2">
+        <Pressable
+          onPress={() => {
+            if (typeof loanId === 'string' || typeof loanId === 'number') {
+              onOpenLoanDetails(loanId);
+            }
+          }}
+          disabled={typeof loanId !== 'string' && typeof loanId !== 'number'}
+          className="flex-row items-center gap-1 rounded-full border border-[#C5DDA0] bg-[#F4F8E8] px-3 py-1.5 disabled:opacity-50"
+          accessibilityRole="button"
+          accessibilityLabel={`View details for ${recordValue(row, 'loan_number') ?? 'loan'}`}
+        >
+          <Text className="text-[11px] font-bold text-[#075B3A]">View Details</Text>
+          <Ionicons name="chevron-forward" size={14} color="#075B3A" />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -422,7 +429,7 @@ const getErrorMessage = (error: unknown): string => {
   return 'Reports could not be loaded. Please try again.';
 };
 
-function Report({ onBack }: Props) {
+function Report({ onBack, onOpenLoanDetails }: Props) {
   const [activeTab, setActiveTab] = useState<ReportType>('all-loans');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -444,7 +451,7 @@ function Report({ onBack }: Props) {
     return {
       type: activeTab,
       page,
-      limit: PAGE_SIZE,
+      limit: activeTab === 'billing' || activeTab === 'dealers' ? PAGE_SIZE : LOAN_PAGE_SIZE,
       search: filters.search.trim(),
       startDate: dateRangeValid ? filters.startDate : '',
       endDate: dateRangeValid ? filters.endDate : '',
@@ -869,8 +876,8 @@ function Report({ onBack }: Props) {
                         <LoanReportCard
                           key={`${rowId}-${rowIndex}`}
                           row={row}
-                          columns={config.columns}
                           reportType={activeTab}
+                          onOpenLoanDetails={onOpenLoanDetails}
                         />
                       );
                     }

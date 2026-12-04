@@ -107,6 +107,7 @@ function App() {
   const [isLoanFormOpen, setIsLoanFormOpen] = useState(false);
   const [isLoanCustomerCreateRequested, setIsLoanCustomerCreateRequested] = useState(false);
   const [selectedLoanDetailsId, setSelectedLoanDetailsId] = useState<string | number | null>(null);
+  const [loanDetailsReturnRoute, setLoanDetailsReturnRoute] = useState<AdminRoute>('loans');
   const [selectedBillingId, setSelectedBillingId] = useState<string | number | null>(null);
   const isLoggingOut = useRef(false);
 
@@ -343,6 +344,7 @@ function App() {
             onOpenCompleteLoan={() => navigateAdmin('completeLoan')}
             onOpenLoanDetails={loanId => {
               setSelectedLoanDetailsId(loanId);
+              setLoanDetailsReturnRoute('loans');
               navigateAdmin('loanDetails');
             }}
             onCreateCustomer={() => {
@@ -363,7 +365,7 @@ function App() {
           ? (
             <LoanDetails
               loanId={selectedLoanDetailsId}
-              onBack={() => navigateAdmin('loans')}
+              onBack={() => navigateAdmin(loanDetailsReturnRoute)}
               onOpenRenewal={() => navigateAdmin('loanRenewal')}
               onOpenGoldRelease={() => navigateAdmin('goldRelease')}
             />
@@ -487,7 +489,16 @@ function App() {
                         : route === 'receipt'
                           ? <Receipt onBack={() => navigateAdmin('more')} />
                           : route === 'reports'
-                            ? <Report onBack={() => navigateAdmin('more')} />
+                            ? (
+                              <Report
+                                onBack={() => navigateAdmin('more')}
+                                onOpenLoanDetails={loanId => {
+                                  setSelectedLoanDetailsId(loanId);
+                                  setLoanDetailsReturnRoute('reports');
+                                  navigateAdmin('loanDetails');
+                                }}
+                              />
+                            )
                           : route === 'reviews'
                             ? <AllReview onBack={() => navigateAdmin('more')} />
                         : route === 'homeSections'
