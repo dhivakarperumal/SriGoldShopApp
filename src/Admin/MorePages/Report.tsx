@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import RNFS from 'react-native-fs';
 import FileShare from 'react-native-share';
 import { Alert } from '../../Components/AppAlert';
@@ -547,6 +548,7 @@ const getErrorMessage = (error: unknown): string => {
 };
 
 function Report({ onBack, onOpenLoanDetails }: Props) {
+  const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState<ReportType>('all-loans');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -1063,7 +1065,10 @@ function Report({ onBack, onOpenLoanDetails }: Props) {
             accessibilityRole="button"
             accessibilityLabel="Close report filters"
           />
-          <View className="max-h-[88%] rounded-t-[28px] border-t-2 border-[#D6B95E] bg-[#FFFDF7] px-5 pb-7 pt-3">
+          <View
+            className="max-h-[88%] rounded-t-[28px] border-t-2 border-[#D6B95E] bg-[#FFFDF7] px-5 pt-3"
+            style={{ paddingBottom: Math.max(insets.bottom, 16) + 16 }}
+          >
             <View className="mb-4 h-1.5 w-12 self-center rounded-full bg-[#D9CEB0]" />
             <View className="mb-4 flex-row items-center justify-between">
               <View>
