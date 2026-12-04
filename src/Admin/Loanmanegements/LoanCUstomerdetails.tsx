@@ -68,6 +68,14 @@ type Props = {
   onOpenBilling?: (billId: string | number) => void;
 };
 
+type CustomerDetailTab =
+  | 'personal'
+  | 'guarantor'
+  | 'documents'
+  | 'loans'
+  | 'billing'
+  | 'take-orders';
+
 const DOCUMENT_LABELS: Record<string, string> = {
   aadhaar: 'Aadhaar Card',
   pan: 'PAN Card',
@@ -165,6 +173,7 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [openingDocumentId, setOpeningDocumentId] = useState<string | number | null>(null);
+  const [activeTab, setActiveTab] = useState<CustomerDetailTab>('personal');
 
   useEffect(() => {
     let active = true;
@@ -383,7 +392,43 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
             </Pressable>
           </View>
         </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerClassName="gap-2"
+          className="flex-none"
+        >
+          {([
+            ['personal', `Personal & Contact`],
+            ['guarantor', 'Guarantor / Surety'],
+            ['documents', `KYC Documents (${documents.length})`],
+            ['loans', `Loan History (${loans.length})`],
+            ['billing', `Billing Orders (${billingOrdersForCustomer.length})`],
+            ['take-orders', `Take Orders (${takeOrdersForCustomer.length})`],
+          ] as [CustomerDetailTab, string][]).map(([tab, label]) => (
+            <Pressable
+              key={tab}
+              onPress={() => setActiveTab(tab)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === tab }}
+              className={`rounded-xl border px-3.5 py-3 ${
+                activeTab === tab
+                  ? 'border-primary bg-primary'
+                  : 'border-slate-200 bg-white'
+              }`}
+            >
+              <Text
+                className={`text-xs font-bold ${
+                  activeTab === tab ? 'text-white' : 'text-slate-600'
+                }`}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
 
+        {activeTab === 'personal' ? (
         <DetailSection title="Personal & contact details">
           <Detail label="Full name" value={customer.full_name} />
           <Detail label="Customer type" value={customer.customer_type} />
@@ -399,7 +444,9 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
           <Detail label="Customer since" value={formatDate(metadataCustomer.created_at, true)} />
           <Detail label="Last updated" value={formatDate(metadataCustomer.updated_at, true)} />
         </DetailSection>
+        ) : null}
 
+        {activeTab === 'guarantor' ? (
         <DetailSection title="Guarantor / surety details">
           <Detail label="Guarantor name" value={customer.guarantor_name} />
           <Detail label="Guarantor mobile" value={customer.guarantor_mobile} />
@@ -407,7 +454,9 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
           <Detail label="Relationship" value={customer.guarantor_relationship} />
           <Detail label="Guarantor address" value={customer.guarantor_address} />
         </DetailSection>
+        ) : null}
 
+        {activeTab === 'documents' ? (
         <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <Text className="text-sm font-extrabold text-slate-900">
             KYC documents ({documents.length})
@@ -451,7 +500,9 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
             ))
           )}
         </View>
+        ) : null}
 
+        {activeTab === 'loans' ? (
         <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <Text className="text-sm font-extrabold text-slate-900">Loan history</Text>
           <Text className="text-xs text-slate-500">
@@ -478,7 +529,9 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
             ))
           )}
         </View>
+        ) : null}
 
+        {activeTab === 'billing' ? (
         <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <Text className="text-sm font-extrabold text-slate-900">
             Billing orders ({billingOrdersForCustomer.length})
@@ -531,7 +584,9 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
             })
           )}
         </View>
+        ) : null}
 
+        {activeTab === 'take-orders' ? (
         <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <Text className="text-sm font-extrabold text-slate-900">
             Take orders ({takeOrdersForCustomer.length})
@@ -571,6 +626,7 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
             ))
           )}
         </View>
+        ) : null}
       </ScrollView>
     </ScreenShell>
   );
