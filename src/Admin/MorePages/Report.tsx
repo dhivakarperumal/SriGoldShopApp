@@ -966,7 +966,7 @@ function Report({ onBack, onOpenLoanDetails }: Props) {
               </View>
             </View>
 
-            <View className={isLoanReport ? undefined : 'rounded-2xl border border-slate-200 bg-white p-4'}>
+            <View>
               <View className="mb-3 flex-row items-start justify-between gap-2">
                 <View className="min-w-0 flex-1">
                   <Text className="text-base font-extrabold text-slate-900">{config.title} report</Text>
