@@ -383,6 +383,123 @@ function LoanReportCard({
   );
 }
 
+function BusinessReportCard({
+  row,
+  reportType,
+}: {
+  row: ReportRecord;
+  reportType: 'billing' | 'dealers';
+}) {
+  const isBilling = reportType === 'billing';
+  const name = String(recordValue(row, isBilling ? 'customer_name' : 'name') || (isBilling ? 'Customer' : 'Dealer'));
+  const status = String(recordValue(row, isBilling ? 'payment_status' : 'status') || 'Unknown');
+  const statusLower = status.toLowerCase();
+  const isAlert = statusLower.includes('overdue') || statusLower.includes('refund') || statusLower.includes('inactive');
+  const isPending = statusLower.includes('pending') || statusLower.includes('hold');
+  const badgeClass = isAlert
+    ? 'bg-rose-100 text-rose-800'
+    : isPending
+      ? 'bg-amber-100 text-amber-800'
+      : 'bg-[#E8F3D8] text-[#075B3A]';
+  const statusIcon: 'alert-circle' | 'time' | 'checkmark-circle' = isAlert
+    ? 'alert-circle'
+    : isPending
+      ? 'time'
+      : 'checkmark-circle';
+  const statusColor = isAlert ? '#BE123C' : isPending ? '#A16207' : '#075B3A';
+  const identifier = recordValue(row, isBilling ? 'bill_number' : 'dealer_code')
+    ?? recordValue(row, isBilling ? 'bill_id' : 'name')
+    ?? (isBilling ? 'Bill' : 'Dealer');
+  const secondaryLeft = isBilling
+    ? formatValue(recordValue(row, 'report_date'), 'date')
+    : String(recordValue(row, 'category_name') ?? recordValue(row, 'contact_person') ?? 'Dealer account');
+  const leftAmountKey = isBilling ? 'total_amount' : 'payable_balance';
+  const rightAmountKey = isBilling
+    ? row.payment_amount != null ? 'payment_amount' : 'balance_due'
+    : row.outstanding_amount != null ? 'outstanding_amount' : 'overdue_amount';
+  const phone = recordValue(row, isBilling ? 'customer_mobile' : 'phone');
+  const details = isBilling
+    ? [
+      { key: 'payment_method', label: 'Method' },
+      { key: 'balance_due', label: 'Balance Due', type: 'currency' as const },
+    ]
+    : [
+      { key: 'purchase_count', label: 'Invoices', type: 'count' as const },
+      { key: 'purchase_total', label: 'Purchases', type: 'currency' as const },
+      { key: 'payment_total', label: 'Payments', type: 'currency' as const },
+      { key: 'overdue_amount', label: 'Overdue', type: 'currency' as const },
+    ];
+  const visibleDetails = details.filter(detail => row[detail.key] != null && row[detail.key] !== '');
+
+  return (
+    <View className="overflow-hidden rounded-[18px] border border-[#F0E2C2] bg-[#FFFCF5] shadow-sm">
+      <View className="flex-row items-start justify-between gap-2">
+        <View className="rounded-br-[24px] rounded-tl-[18px] bg-[#075B3A] px-4 py-2">
+          <Text className="text-xs font-extrabold text-white" numberOfLines={1}>
+            {formatValue(identifier)}
+          </Text>
+        </View>
+        <View className={`mr-2 mt-1 flex-row items-center gap-1 rounded-full px-2.5 py-1.5 ${badgeClass}`}>
+          <Ionicons name={statusIcon} size={14} color={statusColor} />
+          <Text className={`text-[10px] font-bold ${isAlert ? 'text-rose-800' : isPending ? 'text-amber-800' : 'text-[#075B3A]'}`} numberOfLines={1}>
+            {status}
+          </Text>
+        </View>
+      </View>
+
+      <View className="mx-3 mt-2 flex-row items-center border-b border-[#F0E8D8] pb-2.5">
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-[#EAF2D4]">
+          <Text className="text-base font-extrabold text-[#075B3A]">
+            {name.trim().charAt(0).toUpperCase() || (isBilling ? 'C' : 'D')}
+          </Text>
+        </View>
+        <View className="min-w-0 flex-1 gap-1 pl-2.5">
+          <Text className="text-xs font-extrabold text-slate-900" numberOfLines={1}>{name}</Text>
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name={isBilling ? 'calendar' : 'business-outline'} size={13} color="#075B3A" />
+            <Text className="text-[11px] font-medium text-slate-700" numberOfLines={1}>{secondaryLeft}</Text>
+          </View>
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name="cash-outline" size={13} color="#075B3A" />
+            <Text className="text-[11px] font-bold text-slate-800" numberOfLines={1}>
+              {formatValue(recordValue(row, leftAmountKey), 'currency')}
+            </Text>
+          </View>
+        </View>
+        <View className="mx-2.5 w-px self-stretch bg-[#EFC77A]" />
+        <View className="min-w-0 flex-1 gap-2">
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name="call" size={13} color="#075B3A" />
+            <Text className="flex-1 text-[11px] font-bold text-slate-800" numberOfLines={1}>
+              {formatValue(phone)}
+            </Text>
+          </View>
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name="card-outline" size={13} color="#075B3A" />
+            <Text className="flex-1 text-[11px] font-bold text-slate-800" numberOfLines={1}>
+              {formatValue(recordValue(row, rightAmountKey), 'currency')}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {visibleDetails.length ? (
+        <View className="mx-3 flex-row flex-wrap border-b border-[#F0E8D8] py-1">
+          {visibleDetails.map(detail => (
+            <View key={detail.key} className="w-1/2 py-1 pr-2">
+              <Text className="text-[10px] text-slate-500">{detail.label}</Text>
+              <Text className="mt-0.5 text-[11px] font-bold text-slate-800" numberOfLines={1}>
+                {formatValue(recordValue(row, detail.key), detail.type)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <View className="h-2" />
+    </View>
+  );
+}
+
 const recordValue = (record: ReportRecord, key: string): unknown => {
   if (key === 'shop') return record.shop ?? '—';
   if (key === 'loan') return record.loan ?? record.loan_number ?? '—';
@@ -882,24 +999,11 @@ function Report({ onBack, onOpenLoanDetails }: Props) {
                       );
                     }
                     return (
-                      <View key={`${rowId}-${rowIndex}`} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                        <Text className="mb-2 text-sm font-extrabold text-slate-900" numberOfLines={1}>
-                          {formatValue(rowTitle)}
-                        </Text>
-                        <View className="flex-row flex-wrap">
-                          {config.columns.filter(column => column.key !== 'loan_number'
-                            && !(activeTab === 'dealers' && column.key === 'name')
-                            && !(activeTab === 'billing' && column.key === 'bill_number'))
-                            .map(column => (
-                              <View key={column.key} className="w-1/2 py-1 pr-2">
-                                <Text className="text-[10px] text-slate-500" numberOfLines={1}>{column.label}</Text>
-                                <Text className={`mt-0.5 text-xs ${column.type === 'currency' ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`} numberOfLines={2}>
-                                  {formatValue(recordValue(row, column.key), column.type)}
-                                </Text>
-                              </View>
-                            ))}
-                        </View>
-                      </View>
+                      <BusinessReportCard
+                        key={`${rowId}-${rowIndex}`}
+                        row={row}
+                        reportType={activeTab}
+                      />
                     );
                   })}
                 </View>
