@@ -1557,7 +1557,7 @@ export default function Billing({
             >
               <Text className="text-xl text-white">‹</Text>
             </Pressable>
-            <View className="flex-1">
+            <View className="min-w-0 flex-1">
               <Text className="text-xl font-extrabold text-white">
                 {editingBill ? 'Edit Bill' : 'New Bill'}
               </Text>
@@ -1565,32 +1565,41 @@ export default function Billing({
                 Sri Golds Jewellery
               </Text>
             </View>
-          </View>
-
-          <View className="relative flex-row items-center rounded-xl bg-white px-2 py-3">
             <View
-              className="absolute h-1 rounded-full bg-slate-200"
-              style={{ top: 25, left: '16.67%', right: '16.67%' }}
+              className="relative w-32 flex-row items-start justify-between"
+              accessible
+              accessibilityLabel={`Billing progress, step ${billStep} of 3`}
             >
-              <View
-                className="h-full rounded-full bg-primary"
-                style={{ width: `${((billStep - 1) / 2) * 100}%` }}
-              />
-            </View>
-            {[1, 2, 3].map(step => (
-              <View key={step} className="z-10 flex-1 items-center">
-                <View className={`h-7 w-7 items-center justify-center rounded-full ${
-                  billStep >= step ? 'bg-primary' : 'bg-slate-200'
-                }`}>
-                  <Text className={`text-xs font-bold ${billStep >= step ? 'text-white' : 'text-slate-500'}`}>
-                    {step}
+              <View className="absolute left-[18px] right-[18px] top-[11px] h-0.5 bg-emerald-900">
+                <View
+                  className="h-full rounded-full bg-accent"
+                  style={{ width: `${((billStep - 1) / 2) * 100}%` }}
+                />
+              </View>
+              {[1, 2, 3].map(step => (
+                <View key={step} className="z-10 w-9 items-center">
+                  <View className={`h-6 w-6 items-center justify-center rounded-full border ${
+                    billStep >= step
+                      ? 'border-accent bg-accent'
+                      : 'border-emerald-700 bg-primary'
+                  }`}>
+                    <Text className={`text-[10px] font-bold ${
+                      billStep >= step ? 'text-primary-dark' : 'text-emerald-200'
+                    }`}>
+                      {step}
+                    </Text>
+                  </View>
+                  <Text
+                    className={`mt-1 text-[8px] font-semibold ${
+                      billStep === step ? 'text-white' : 'text-emerald-200'
+                    }`}
+                    numberOfLines={1}
+                  >
+                    {step === 1 ? 'Products' : step === 2 ? 'Address' : 'Summary'}
                   </Text>
                 </View>
-                <Text className="mt-1 text-[10px] font-semibold text-slate-600">
-                  {step === 1 ? 'Products' : step === 2 ? 'Address' : 'Summary'}
-                </Text>
-              </View>
-            ))}
+              ))}
+            </View>
           </View>
 
           {billStep === 1 ? (
