@@ -7,6 +7,7 @@ import {
 import {
   ActivityIndicator,
   Image,
+  Keyboard,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -50,12 +51,44 @@ type Customer = { name: string; phone: string; email: string; address: string };
 type BillProduct = RecordValue & {
   product_id?: string | number;
   product_name?: string;
+  product_name_ta?: string;
+  product_name_id?: string | number;
+  manual_entry?: boolean;
   price?: number | string;
   category?: string;
   purity?: string;
+  metal_type?: string;
+  gross_weight?: unknown;
+  stone_weight?: unknown;
+  net_gold_weight?: unknown;
+  making_charge_type?: unknown;
+  making_charge?: unknown;
+  wastage_type?: unknown;
+  wastage?: unknown;
+  rate_per_gram?: unknown;
+  rate_unit?: string;
   images?: unknown;
   image_url?: string;
   quantity?: number;
+};
+type BillingProductName = {
+  id: string | number;
+  name_en: string;
+  name_ta: string;
+  status: 'Active' | 'Inactive';
+};
+type ManualProductForm = {
+  product_name_id: string;
+  category: string;
+  metal_type: string;
+  purity: string;
+  gross_weight: string;
+  stone_weight: string;
+  making_charge_type: 'Percentage' | 'Fixed Amount';
+  making_charge: string;
+  wastage_type: 'Percentage' | 'Grams';
+  wastage: string;
+  rate_per_gram: string;
 };
 type ExchangeItem = {
   product_name: string;
@@ -104,6 +137,19 @@ type PaymentForm = {
 
 const PAGE_SIZE = 100;
 const EMPTY_CUSTOMER: Customer = { name: '', phone: '', email: '', address: '' };
+const EMPTY_MANUAL_PRODUCT: ManualProductForm = {
+  product_name_id: '',
+  category: '',
+  metal_type: 'Gold',
+  purity: '22K',
+  gross_weight: '',
+  stone_weight: '0',
+  making_charge_type: 'Percentage',
+  making_charge: '',
+  wastage_type: 'Percentage',
+  wastage: '',
+  rate_per_gram: '',
+};
 const EMPTY_EXCHANGE: ExchangeItem = {
   product_name: '',
   category: '',
@@ -242,6 +288,34 @@ const getBillResponseRecord = (value: unknown): RecordValue => {
   return record;
 };
 
+const getBillingProductNames = (value: unknown): BillingProductName[] => {
+  if (
+    !Array.isArray(value) ||
+    !value.every(
+      item =>
+        typeof item === 'object' &&
+        item !== null &&
+        'id' in item &&
+        (typeof item.id === 'string' || typeof item.id === 'number') &&
+        'name_en' in item &&
+        typeof item.name_en === 'string' &&
+        'name_ta' in item &&
+        typeof item.name_ta === 'string' &&
+        (!('status' in item) || item.status === 'Active' || item.status === 'Inactive'),
+    )
+  ) {
+    throw new Error('The server returned an invalid product name list.');
+  }
+  return value
+    .filter(item => item.status !== 'Inactive')
+    .map(item => ({
+      id: item.id,
+      name_en: item.name_en,
+      name_ta: item.name_ta,
+      status: 'Active',
+    }));
+};
+
 const getProductPrice = (product: Product): number =>
   getNumber(product.final_selling_price || product.offer_price || product.mrp);
 
@@ -285,6 +359,7 @@ function Field({
         placeholderTextColor="#94A3B8"
         keyboardType={keyboardType}
         multiline={multiline}
+        accessibilityLabel={label}
         textAlignVertical={multiline ? 'top' : 'center'}
         autoCapitalize={keyboardType === 'email-address' ? 'none' : 'sentences'}
       />
@@ -311,6 +386,7 @@ function ActionButton({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={label}
     >
       <Text className={`text-sm font-bold ${secondary ? 'text-slate-700' : 'text-white'}`}>
         {label}
@@ -328,6 +404,9 @@ export default function Billing({
 }) {
   const [bills, setBills] = useState<Bill[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
+  const [billingProductNames, setBillingProductNames] = useState<BillingProductName[]>([]);
+  const [productNamesError, setProductNamesError] = useState('');
+  const [isLoadingProductNames, setIsLoadingProductNames] = useState(true);
   const [exchangeCategories, setExchangeCategories] = useState<ProductCategory[]>([]);
   const [exchangeCategoryError, setExchangeCategoryError] = useState('');
   const [exchangeMetals, setExchangeMetals] = useState<BillingMetal[]>([]);
@@ -355,6 +434,11 @@ export default function Billing({
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All categories');
   const [metalTypeFilter, setMetalTypeFilter] = useState('All metals');
+  const [productEntryMode, setProductEntryMode] = useState<'catalog' | 'manual'>('catalog');
+  const [manualProduct, setManualProduct] = useState<ManualProductForm>(EMPTY_MANUAL_PRODUCT);
+  const [manualPicker, setManualPicker] = useState<
+    'product_name' | 'category' | 'metal_type' | 'purity' | null
+  >(null);
   const [showProductPicker, setShowProductPicker] = useState(true);
   const [showProductPreview, setShowProductPreview] = useState(false);
   const [exchangePicker, setExchangePicker] = useState<{
@@ -447,6 +531,22 @@ export default function Billing({
     }
   }, []);
 
+  const loadBillingProductNames = useCallback(async () => {
+    setProductNamesError('');
+    setIsLoadingProductNames(true);
+    try {
+      const { data } = await api.get<unknown>('/product-names', {
+        params: { activeOnly: true },
+      });
+      setBillingProductNames(getBillingProductNames(data));
+    } catch (error) {
+      console.error('Failed to load product names for billing:', error);
+      setProductNamesError(getErrorMessage(error, 'Could not load saved product names.'));
+    } finally {
+      setIsLoadingProductNames(false);
+    }
+  }, []);
+
   const loadExchangeCategories = useCallback(async () => {
     setExchangeCategoryError('');
     try {
@@ -515,10 +615,18 @@ export default function Billing({
   useEffect(() => {
     loadBills();
     loadCatalog();
+    loadBillingProductNames();
     loadExchangeCategories();
     loadExchangeMetals();
     loadSupportingData();
-  }, [loadBills, loadCatalog, loadExchangeCategories, loadExchangeMetals, loadSupportingData]);
+  }, [
+    loadBills,
+    loadBillingProductNames,
+    loadCatalog,
+    loadExchangeCategories,
+    loadExchangeMetals,
+    loadSupportingData,
+  ]);
 
   const printBill = useCallback(async (bill: Bill) => {
     const printWithSettings = async (
@@ -887,6 +995,38 @@ export default function Billing({
     return getMetalPurities(selectedMetal, rates);
   }, [exchangeCategories, exchangeMetals, exchangePicker, exchanges, rates]);
 
+  const manualPickerOptions = useMemo(() => {
+    if (manualPicker === 'product_name') {
+      return billingProductNames.map(item => ({
+        value: String(item.id),
+        label: [item.name_en, item.name_ta].filter(Boolean).join(' · '),
+      }));
+    }
+    if (manualPicker === 'category') {
+      return [
+        { value: '', label: 'No category' },
+        ...exchangeCategories.map(item => ({ value: item.name, label: item.name })),
+      ];
+    }
+    if (manualPicker === 'metal_type') {
+      return exchangeMetals.map(item => ({ value: item.name, label: item.name }));
+    }
+    if (manualPicker === 'purity') {
+      const selectedMetal = exchangeMetals.find(
+        metal => metal.name.toLowerCase() === manualProduct.metal_type.toLowerCase(),
+      );
+      return getMetalPurities(selectedMetal, rates).map(value => ({ value, label: value }));
+    }
+    return [];
+  }, [
+    billingProductNames,
+    exchangeCategories,
+    exchangeMetals,
+    manualPicker,
+    manualProduct.metal_type,
+    rates,
+  ]);
+
   const selectExchangeOption = (value: string) => {
     if (!exchangePicker) return;
     const { index, field } = exchangePicker;
@@ -930,6 +1070,104 @@ export default function Billing({
     setExchangePicker(null);
   };
 
+  const selectManualOption = (value: string) => {
+    if (!manualPicker) return;
+    if (manualPicker === 'product_name') {
+      setManualProduct(current => ({ ...current, product_name_id: value }));
+    } else if (manualPicker === 'category') {
+      setManualProduct(current => ({ ...current, category: value }));
+    } else if (manualPicker === 'metal_type') {
+      const metal = exchangeMetals.find(item => item.name === value);
+      const purity = getMetalPurities(metal, rates)[0] || '';
+      const rate = getRateForExchange(rates, value, purity);
+      setManualProduct(current => ({
+        ...current,
+        metal_type: value,
+        purity,
+        rate_per_gram: String(rate?.rate_per_gram ?? rate?.rate_per_unit ?? ''),
+      }));
+    } else {
+      const rate = getRateForExchange(rates, manualProduct.metal_type, value);
+      setManualProduct(current => ({
+        ...current,
+        purity: value,
+        rate_per_gram: String(rate?.rate_per_gram ?? rate?.rate_per_unit ?? ''),
+      }));
+    }
+    setManualPicker(null);
+  };
+
+  const openManualPicker = (
+    field: 'product_name' | 'category' | 'metal_type' | 'purity',
+  ) => {
+    Keyboard.dismiss();
+    setManualPicker(field);
+  };
+
+  const selectedManualName = billingProductNames.find(
+    item => String(item.id) === manualProduct.product_name_id,
+  );
+  const manualSelectedRate = getRateForExchange(
+    rates,
+    manualProduct.metal_type,
+    manualProduct.purity,
+  );
+  const manualRate = manualProduct.rate_per_gram.trim()
+    ? getNumber(manualProduct.rate_per_gram)
+    : getNumber(manualSelectedRate?.rate_per_gram ?? manualSelectedRate?.rate_per_unit);
+  const manualNetWeight = Math.max(
+    0,
+    getNumber(manualProduct.gross_weight) - getNumber(manualProduct.stone_weight),
+  );
+  const manualMetalValue = manualNetWeight * manualRate;
+  const manualMakingValue =
+    manualProduct.making_charge_type === 'Percentage'
+      ? manualMetalValue * getNumber(manualProduct.making_charge) / 100
+      : getNumber(manualProduct.making_charge);
+  const manualWastageValue =
+    manualProduct.wastage_type === 'Percentage'
+      ? manualNetWeight * getNumber(manualProduct.wastage) / 100 * manualRate
+      : getNumber(manualProduct.wastage) * manualRate;
+  const manualPrice = Math.round(
+    (manualMetalValue + manualMakingValue + manualWastageValue) * 100,
+  ) / 100;
+
+  useEffect(() => {
+    if (
+      manualProduct.product_name_id ||
+      manualProduct.gross_weight ||
+      manualProduct.rate_per_gram ||
+      !exchangeMetals.length
+    ) {
+      return;
+    }
+    const defaultMetal =
+      exchangeMetals.find(
+        metal => metal.name.toLowerCase() === manualProduct.metal_type.toLowerCase(),
+      ) ??
+      exchangeMetals.find(metal => metal.name.toLowerCase() === 'gold') ??
+      exchangeMetals[0];
+    const purities = getMetalPurities(defaultMetal, rates);
+    const purity = purities.includes(manualProduct.purity)
+      ? manualProduct.purity
+      : purities[0] ?? '';
+    const rate = getRateForExchange(rates, defaultMetal.name, purity);
+    setManualProduct(current => ({
+      ...current,
+      metal_type: defaultMetal.name,
+      purity,
+      rate_per_gram: String(rate?.rate_per_gram ?? rate?.rate_per_unit ?? ''),
+    }));
+  }, [
+    exchangeMetals,
+    manualProduct.gross_weight,
+    manualProduct.metal_type,
+    manualProduct.purity,
+    manualProduct.product_name_id,
+    manualProduct.rate_per_gram,
+    rates,
+  ]);
+
   const resetForm = () => {
     setBillStep(1);
     setEditingBill(null);
@@ -942,6 +1180,9 @@ export default function Billing({
     setProductSearch('');
     setCategoryFilter('All categories');
     setMetalTypeFilter('All metals');
+    setProductEntryMode('catalog');
+    setManualProduct(EMPTY_MANUAL_PRODUCT);
+    setManualPicker(null);
     setShowProductPicker(true);
   };
 
@@ -958,10 +1199,15 @@ export default function Billing({
     }
     const savedCustomers = decodeArray<Customer>(bill.customers);
     const savedProducts = decodeArray<BillProduct>(bill.products).reduce<BillProduct[]>(
-      (items, product) => {
-        const productId = String(product.product_id ?? '');
+      (items, product, index) => {
+        const isManualEntry = product.manual_entry === true;
+        const productId = isManualEntry
+          ? `manual-${String(product.product_name_id ?? index)}-${index}`
+          : String(product.product_id ?? '');
         const quantity = Math.max(1, Math.floor(getNumber(product.quantity) || 1));
-        const existing = items.find(item => String(item.product_id) === productId);
+        const existing = isManualEntry
+          ? undefined
+          : items.find(item => item.manual_entry !== true && String(item.product_id) === productId);
         if (existing) {
           existing.quantity = (existing.quantity || 1) + quantity;
         } else {
@@ -1041,7 +1287,10 @@ export default function Billing({
         making_charges: product.making_charges,
         making_charge_percentage: product.making_charge_percentage,
         making_percentage: product.making_percentage,
-        stone_weight: product.stone_weight,
+        stone_weight:
+          typeof product.stone_weight === 'number' || typeof product.stone_weight === 'string'
+            ? product.stone_weight
+            : undefined,
         image_url: getProductImageUrl(product),
         images: product.images,
         rate_per_gram: product.gold_rate_per_gram,
@@ -1049,6 +1298,76 @@ export default function Billing({
         quantity: 1,
         price,
       }];
+    });
+  };
+
+  const addManualProduct = () => {
+    if (!selectedManualName) {
+      Alert.alert('Product name required', 'Select a saved product name before adding this item.');
+      return;
+    }
+    const grossWeight = getNumber(manualProduct.gross_weight);
+    const stoneWeight = getNumber(manualProduct.stone_weight);
+    if (
+      !Number.isFinite(Number(manualProduct.gross_weight)) ||
+      grossWeight <= 0 ||
+      !Number.isFinite(Number(manualProduct.stone_weight)) ||
+      stoneWeight < 0 ||
+      stoneWeight >= grossWeight
+    ) {
+      Alert.alert('Invalid weight', 'Gross weight must be greater than zero and stone weight must be less than gross weight.');
+      return;
+    }
+    if (
+      !manualProduct.metal_type.trim() ||
+      !manualProduct.purity.trim() ||
+      !Number.isFinite(manualRate) ||
+      manualRate <= 0
+    ) {
+      Alert.alert('Rate required', 'Select a metal and purity with a valid current rate.');
+      return;
+    }
+    const charges = [
+      manualProduct.making_charge,
+      manualProduct.wastage,
+    ];
+    if (
+      charges.some(value => value.trim() && (!Number.isFinite(Number(value)) || Number(value) < 0))
+    ) {
+      Alert.alert('Invalid charge', 'Making charge and wastage must be valid non-negative amounts.');
+      return;
+    }
+
+    const netGoldWeight = Math.round(manualNetWeight * 1000) / 1000;
+    setProducts(current => [
+      ...current,
+      {
+        product_id: `manual-${String(selectedManualName.id)}-${Date.now()}`,
+        product_name_id: selectedManualName.id,
+        product_name: selectedManualName.name_en,
+        product_name_ta: selectedManualName.name_ta,
+        manual_entry: true,
+        category: manualProduct.category,
+        metal_type: manualProduct.metal_type,
+        purity: manualProduct.purity,
+        gross_weight: grossWeight,
+        stone_weight: stoneWeight,
+        net_gold_weight: netGoldWeight,
+        making_charge_type: manualProduct.making_charge_type,
+        making_charge: getNumber(manualProduct.making_charge),
+        wastage_type: manualProduct.wastage_type,
+        wastage: getNumber(manualProduct.wastage),
+        rate_per_gram: manualRate,
+        rate_unit: 'gram',
+        quantity: 1,
+        price: manualPrice,
+      },
+    ]);
+    setManualProduct({
+      ...EMPTY_MANUAL_PRODUCT,
+      metal_type: manualProduct.metal_type,
+      purity: manualProduct.purity,
+      rate_per_gram: String(manualRate),
     });
   };
 
@@ -1108,6 +1427,23 @@ export default function Billing({
       Alert.alert('Products required', 'Add at least one product to this bill.');
       return;
     }
+    if (
+      products.some(
+        product =>
+          product.manual_entry === true &&
+          (!product.product_name_id ||
+            !Number.isFinite(Number(product.product_name_id)) ||
+            Number(product.product_name_id) <= 0 ||
+            !product.product_name ||
+            !product.metal_type ||
+            !product.purity ||
+            getNumber(product.gross_weight) <= 0 ||
+            getNumber(product.rate_per_gram) <= 0),
+      )
+    ) {
+      Alert.alert('Invalid manual product', 'Review the saved name, weight, purity, and rate for each manual item.');
+      return;
+    }
     if (paymentType === 'EXCHANGE_GOLD' && !exchanges.length) {
       Alert.alert('Exchange item required', 'Add at least one exchange item.');
       return;
@@ -1143,12 +1479,33 @@ export default function Billing({
     try {
       const payload = {
         customers: [customer],
-        products: products.flatMap(product =>
-          Array.from(
+        products: products.flatMap<RecordValue>(product => {
+          if (product.manual_entry === true) {
+            const manualItem = {
+              manual_entry: true,
+              product_name_id: Number(product.product_name_id),
+              product_name: product.product_name,
+              product_name_ta: product.product_name_ta || '',
+              category: product.category || '',
+              metal_type: product.metal_type,
+              purity: product.purity,
+              gross_weight: getNumber(product.gross_weight),
+              stone_weight: getNumber(product.stone_weight),
+              net_gold_weight: getNumber(product.net_gold_weight),
+              making_charge_type: product.making_charge_type || 'Percentage',
+              making_charge: getNumber(product.making_charge),
+              wastage_type: product.wastage_type || 'Percentage',
+              wastage: getNumber(product.wastage),
+              rate_per_gram: getNumber(product.rate_per_gram),
+              rate_unit: product.rate_unit || 'gram',
+            };
+            return Array.from({ length: product.quantity || 1 }, () => manualItem);
+          }
+          return Array.from(
             { length: product.quantity || 1 },
             () => ({ product_id: Number(product.product_id) }),
-          ),
-        ),
+          );
+        }),
         exchanges:
           paymentType === 'EXCHANGE_GOLD'
             ? exchanges.map(item => ({
@@ -1445,7 +1802,7 @@ export default function Billing({
             >
               <Text className="text-xl text-white">‹</Text>
             </Pressable>
-            <View className="flex-1">
+            <View className="min-w-0 flex-1">
               <Text className="text-xl font-extrabold text-white">
                 {editingBill ? 'Edit Bill' : 'New Bill'}
               </Text>
@@ -1453,174 +1810,401 @@ export default function Billing({
                 Sri Golds Jewellery
               </Text>
             </View>
-          </View>
-
-          <View className="relative flex-row items-center rounded-xl bg-white px-2 py-3">
             <View
-              className="absolute h-1 rounded-full bg-slate-200"
-              style={{ top: 25, left: '16.67%', right: '16.67%' }}
+              className="relative w-32 flex-row items-start justify-between"
+              accessible
+              accessibilityLabel={`Billing progress, step ${billStep} of 3`}
             >
-              <View
-                className="h-full rounded-full bg-primary"
-                style={{ width: `${((billStep - 1) / 2) * 100}%` }}
-              />
-            </View>
-            {[1, 2, 3].map(step => (
-              <View key={step} className="z-10 flex-1 items-center">
-                <View className={`h-7 w-7 items-center justify-center rounded-full ${
-                  billStep >= step ? 'bg-primary' : 'bg-slate-200'
-                }`}>
-                  <Text className={`text-xs font-bold ${billStep >= step ? 'text-white' : 'text-slate-500'}`}>
-                    {step}
+              <View className="absolute left-[18px] right-[18px] top-[11px] h-0.5 bg-emerald-900">
+                <View
+                  className="h-full rounded-full bg-accent"
+                  style={{ width: `${((billStep - 1) / 2) * 100}%` }}
+                />
+              </View>
+              {[1, 2, 3].map(step => (
+                <View key={step} className="z-10 w-9 items-center">
+                  <View className={`h-6 w-6 items-center justify-center rounded-full border ${
+                    billStep >= step
+                      ? 'border-accent bg-accent'
+                      : 'border-emerald-700 bg-primary'
+                  }`}>
+                    <Text className={`text-[10px] font-bold ${
+                      billStep >= step ? 'text-primary-dark' : 'text-emerald-200'
+                    }`}>
+                      {step}
+                    </Text>
+                  </View>
+                  <Text
+                    className={`mt-1 text-[8px] font-semibold ${
+                      billStep === step ? 'text-white' : 'text-emerald-200'
+                    }`}
+                    numberOfLines={1}
+                  >
+                    {step === 1 ? 'Products' : step === 2 ? 'Address' : 'Summary'}
                   </Text>
                 </View>
-                <Text className="mt-1 text-[10px] font-semibold text-slate-600">
-                  {step === 1 ? 'Products' : step === 2 ? 'Address' : 'Summary'}
-                </Text>
-              </View>
-            ))}
+              ))}
+            </View>
           </View>
 
           {billStep === 1 ? (
           <View className="gap-3">
             {showProductPicker ? (
               <View className="gap-3 border-t border-slate-100 pt-3">
-                <Text className="text-sm font-extrabold text-slate-900">Product catalog</Text>
-                  <TextInput
-                    className={inputClass}
-                    value={productSearch}
-                    onChangeText={setProductSearch}
-                    placeholder="Search name, category, purity, or SKU"
-                    placeholderTextColor="#94A3B8"
-                    autoCapitalize="none"
-                  />
-                  <View className="flex-row gap-2">
+                <Text className="text-sm font-extrabold text-slate-900">Add products</Text>
+                <View className="flex-row gap-2">
+                  {(['catalog', 'manual'] as const).map(mode => (
                     <Pressable
-                      onPress={() => Alert.alert(
-                        'Category',
-                        'Select a category',
-                        [
-                          ...categoryOptions.map(option => ({
-                            text: option,
-                            onPress: () => setCategoryFilter(option),
-                          })),
-                          { text: 'Cancel', style: 'cancel' },
-                        ],
-                      )}
-                      className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3"
+                      key={mode}
+                      onPress={() => setProductEntryMode(mode)}
+                      className={`flex-1 items-center rounded-xl border px-3 py-3 ${
+                        productEntryMode === mode
+                          ? 'border-primary bg-primary'
+                          : 'border-slate-200 bg-white'
+                      }`}
                       accessibilityRole="button"
+                      accessibilityLabel={mode === 'catalog' ? 'Use catalog products' : 'Use manual entry'}
+                      accessibilityState={{ selected: productEntryMode === mode }}
                     >
-                      <Text className="text-[10px] font-semibold text-slate-500">Category</Text>
-                      <Text className="mt-1 text-xs font-bold text-slate-800" numberOfLines={1}>
-                        {categoryFilter}
+                      <Text className={`text-xs font-bold ${
+                        productEntryMode === mode ? 'text-white' : 'text-slate-700'
+                      }`}>
+                        {mode === 'catalog' ? 'Catalog' : 'Manual entry'}
                       </Text>
                     </Pressable>
-                    <Pressable
-                      onPress={() => Alert.alert(
-                        'Metal type',
-                        'Select a metal type',
-                        [
-                          ...metalTypeOptions.map(option => ({
-                            text: option,
-                            onPress: () => setMetalTypeFilter(option),
-                          })),
-                          { text: 'Cancel', style: 'cancel' },
-                        ],
-                      )}
-                      className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3"
-                      accessibilityRole="button"
-                    >
-                      <Text className="text-[10px] font-semibold text-slate-500">Metal type</Text>
-                      <Text className="mt-1 text-xs font-bold text-slate-800" numberOfLines={1}>
-                        {metalTypeFilter}
-                      </Text>
-                    </Pressable>
-                  </View>
-                  <ScrollView className="mt-3" nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                    {catalogError ? (
-                      <View className="gap-2 rounded-xl bg-rose-50 p-3">
-                        <Text className="text-xs text-rose-700">{catalogError}</Text>
-                        <ActionButton label="Retry loading products" onPress={() => { loadCatalog(); }} secondary />
-                      </View>
-                    ) : null}
-                    {catalog.length === 0 && !catalogError ? (
-                      <View className="items-center py-5">
-                        <ActivityIndicator color="#004D40" />
-                        <Text className="mt-2 text-xs text-slate-500">Loading products…</Text>
-                      </View>
-                    ) : visibleProducts.length ? (
-                      <View className="flex-row flex-wrap">
-                        {visibleProducts.map(product => {
-                          const selectedProduct = products.find(
-                            item => String(item.product_id) === String(product.id),
-                          );
-                          const quantity = selectedProduct?.quantity || 0;
-                          const image = getProductImageUrl(product);
-                          return (
-                            <View key={product.id} className="w-1/2 px-1 pb-2">
-                              <View className="min-h-52 rounded-xl border border-slate-100 bg-white p-2">
-                                {image ? (
-                                  <Image
-                                    source={{ uri: image }}
-                                    className="mb-2 h-24 w-full rounded-lg bg-slate-100"
-                                    resizeMode="cover"
-                                    accessibilityLabel={`${product.name} image`}
-                                  />
-                                ) : (
-                                  <View className="mb-2 h-24 w-full items-center justify-center rounded-lg bg-slate-100">
-                                    <Text className="text-2xl font-bold text-slate-300">◆</Text>
-                                  </View>
-                                )}
-                                <Text className="text-sm font-bold text-slate-800" numberOfLines={2}>
-                                  {product.name}
-                                </Text>
-                                <Text className="mt-1 text-xs text-slate-500" numberOfLines={1}>
-                                  {[product.category, product.purity].filter(Boolean).join(' · ') || 'Uncategorized'}
-                                </Text>
-                                <Text className="mt-1 text-sm font-bold text-primary-dark" numberOfLines={1}>
-                                  {currency(getProductPrice(product))}
-                                </Text>
-                                {quantity === 0 ? (
-                                  <Pressable
-                                    onPress={() => addProduct(product)}
-                                    className="mt-2 items-center rounded-lg bg-primary py-2"
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Increase ${product.name} quantity`}
-                                  >
-                                    <Text className="text-lg font-bold text-white">+</Text>
-                                  </Pressable>
-                                ) : (
-                                  <View className="mt-2 flex-row items-center justify-between rounded-lg bg-emerald-50 px-2 py-1">
-                                    <Pressable
-                                      onPress={() => decreaseProductQuantity(product.id)}
-                                      className="h-8 w-9 items-center justify-center rounded-md"
-                                      accessibilityRole="button"
-                                      accessibilityLabel={`Decrease ${product.name} quantity`}
-                                    >
-                                      <Text className="text-lg font-bold text-emerald-800">−</Text>
-                                    </Pressable>
-                                    <Text className="text-sm font-bold text-emerald-800">{quantity}</Text>
+                  ))}
+                </View>
+                {productEntryMode === 'catalog' ? (
+                  <>
+                    <TextInput
+                      className={inputClass}
+                      value={productSearch}
+                      onChangeText={setProductSearch}
+                      placeholder="Search name, category, purity, or SKU"
+                      placeholderTextColor="#94A3B8"
+                      autoCapitalize="none"
+                    />
+                    <View className="flex-row gap-2">
+                      <Pressable
+                        onPress={() => Alert.alert(
+                          'Category',
+                          'Select a category',
+                          [
+                            ...categoryOptions.map(option => ({
+                              text: option,
+                              onPress: () => setCategoryFilter(option),
+                            })),
+                            { text: 'Cancel', style: 'cancel' },
+                          ],
+                        )}
+                        className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3"
+                        accessibilityRole="button"
+                      >
+                        <Text className="text-[10px] font-semibold text-slate-500">Category</Text>
+                        <Text className="mt-1 text-xs font-bold text-slate-800" numberOfLines={1}>
+                          {categoryFilter}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => Alert.alert(
+                          'Metal type',
+                          'Select a metal type',
+                          [
+                            ...metalTypeOptions.map(option => ({
+                              text: option,
+                              onPress: () => setMetalTypeFilter(option),
+                            })),
+                            { text: 'Cancel', style: 'cancel' },
+                          ],
+                        )}
+                        className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3"
+                        accessibilityRole="button"
+                      >
+                        <Text className="text-[10px] font-semibold text-slate-500">Metal type</Text>
+                        <Text className="mt-1 text-xs font-bold text-slate-800" numberOfLines={1}>
+                          {metalTypeFilter}
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <ScrollView className="mt-3" nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                      {catalogError ? (
+                        <View className="gap-2 rounded-xl bg-rose-50 p-3">
+                          <Text className="text-xs text-rose-700">{catalogError}</Text>
+                          <ActionButton label="Retry loading products" onPress={() => { loadCatalog(); }} secondary />
+                        </View>
+                      ) : null}
+                      {catalog.length === 0 && !catalogError ? (
+                        <View className="items-center py-5">
+                          <ActivityIndicator color="#004D40" />
+                          <Text className="mt-2 text-xs text-slate-500">Loading products…</Text>
+                        </View>
+                      ) : visibleProducts.length ? (
+                        <View className="flex-row flex-wrap">
+                          {visibleProducts.map(product => {
+                            const selectedProduct = products.find(
+                              item => item.manual_entry !== true && String(item.product_id) === String(product.id),
+                            );
+                            const quantity = selectedProduct?.quantity || 0;
+                            const image = getProductImageUrl(product);
+                            return (
+                              <View key={product.id} className="w-1/2 px-1 pb-2">
+                                <View className="min-h-52 rounded-xl border border-slate-100 bg-white p-2">
+                                  {image ? (
+                                    <Image
+                                      source={{ uri: image }}
+                                      className="mb-2 h-24 w-full rounded-lg bg-slate-100"
+                                      resizeMode="cover"
+                                      accessibilityLabel={`${product.name} image`}
+                                    />
+                                  ) : (
+                                    <View className="mb-2 h-24 w-full items-center justify-center rounded-lg bg-slate-100">
+                                      <Text className="text-2xl font-bold text-slate-300">◆</Text>
+                                    </View>
+                                  )}
+                                  <Text className="text-sm font-bold text-slate-800" numberOfLines={2}>
+                                    {product.name}
+                                  </Text>
+                                  <Text className="mt-1 text-xs text-slate-500" numberOfLines={1}>
+                                    {[product.category, product.purity].filter(Boolean).join(' · ') || 'Uncategorized'}
+                                  </Text>
+                                  <Text className="mt-1 text-sm font-bold text-primary-dark" numberOfLines={1}>
+                                    {currency(getProductPrice(product))}
+                                  </Text>
+                                  {quantity === 0 ? (
                                     <Pressable
                                       onPress={() => addProduct(product)}
-                                      className="h-8 w-9 items-center justify-center rounded-md"
+                                      className="mt-2 items-center rounded-lg bg-primary py-2"
                                       accessibilityRole="button"
                                       accessibilityLabel={`Increase ${product.name} quantity`}
                                     >
-                                      <Text className="text-lg font-bold text-emerald-800">+</Text>
+                                      <Text className="text-lg font-bold text-white">+</Text>
                                     </Pressable>
-                                  </View>
-                                )}
+                                  ) : (
+                                    <View className="mt-2 flex-row items-center justify-between rounded-lg bg-emerald-50 px-2 py-1">
+                                      <Pressable
+                                        onPress={() => decreaseProductQuantity(product.id)}
+                                        className="h-8 w-9 items-center justify-center rounded-md"
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`Decrease ${product.name} quantity`}
+                                      >
+                                        <Text className="text-lg font-bold text-emerald-800">−</Text>
+                                      </Pressable>
+                                      <Text className="text-sm font-bold text-emerald-800">{quantity}</Text>
+                                      <Pressable
+                                        onPress={() => addProduct(product)}
+                                        className="h-8 w-9 items-center justify-center rounded-md"
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`Increase ${product.name} quantity`}
+                                      >
+                                        <Text className="text-lg font-bold text-emerald-800">+</Text>
+                                      </Pressable>
+                                    </View>
+                                  )}
+                                </View>
                               </View>
-                            </View>
-                          );
-                        })}
+                            );
+                          })}
+                        </View>
+                      ) : (
+                        <Text className="py-4 text-center text-sm text-slate-500">
+                          No active products match this search.
+                        </Text>
+                      )}
+                    </ScrollView>
+                  </>
+                ) : (
+                  <View className="gap-3 rounded-xl border border-amber-100 bg-amber-50/50 p-3">
+                    <Text className="text-xs text-slate-600">
+                      Add an item using a saved English and Tamil product name.
+                    </Text>
+                    {isLoadingProductNames ? (
+                      <View className="flex-row items-center gap-2 py-2">
+                        <ActivityIndicator size="small" color="#004D40" />
+                        <Text className="text-xs text-slate-500">Loading saved product names…</Text>
                       </View>
-                    ) : (
-                      <Text className="py-4 text-center text-sm text-slate-500">
-                        No active products match this search.
+                    ) : productNamesError ? (
+                      <View className="gap-2 rounded-xl bg-rose-50 p-3">
+                        <Text className="text-xs text-rose-700">{productNamesError}</Text>
+                        <ActionButton
+                          label="Retry loading saved names"
+                          onPress={() => { loadBillingProductNames(); }}
+                          secondary
+                        />
+                      </View>
+                    ) : billingProductNames.length === 0 ? (
+                      <Text className="rounded-xl bg-white p-3 text-xs text-slate-600">
+                        No active names found. Add names first in More → Bilingual Product Names.
                       </Text>
+                    ) : (
+                      <View>
+                        <Text className="text-xs font-bold text-slate-600">Saved product name *</Text>
+                        <Pressable
+                          onPress={() => openManualPicker('product_name')}
+                          className="mt-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3"
+                          accessibilityRole="button"
+                          accessibilityLabel="Select saved product name"
+                        >
+                          <Text className={`flex-1 text-sm ${
+                            selectedManualName ? 'text-slate-800' : 'text-slate-400'
+                          }`}>
+                            {selectedManualName
+                              ? [selectedManualName.name_en, selectedManualName.name_ta].filter(Boolean).join(' · ')
+                              : 'Select a saved product name'}
+                          </Text>
+                          <Text className="ml-2 text-slate-500">⌄</Text>
+                        </Pressable>
+                      </View>
                     )}
-                  </ScrollView>
+                    <View>
+                      <Text className="text-xs font-bold text-slate-600">Category</Text>
+                      <Pressable
+                        onPress={() => openManualPicker('category')}
+                        className="mt-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3"
+                        accessibilityRole="button"
+                        accessibilityLabel="Select manual product category"
+                      >
+                        <Text className={`text-sm ${
+                          manualProduct.category ? 'text-slate-800' : 'text-slate-400'
+                        }`}>
+                          {manualProduct.category || 'Optional category'}
+                        </Text>
+                        <Text className="text-slate-500">⌄</Text>
+                      </Pressable>
+                      {exchangeCategoryError ? (
+                        <View className="mt-2 flex-row items-center justify-between gap-2">
+                          <Text className="flex-1 text-xs text-rose-700">{exchangeCategoryError}</Text>
+                          <Pressable onPress={() => { loadExchangeCategories(); }}>
+                            <Text className="text-xs font-bold text-primary">Retry</Text>
+                          </Pressable>
+                        </View>
+                      ) : null}
+                    </View>
+                    <View className="flex-row gap-3">
+                      {([
+                        { field: 'metal_type' as const, label: 'Metal *', value: manualProduct.metal_type },
+                        { field: 'purity' as const, label: 'Purity *', value: manualProduct.purity },
+                      ]).map(item => (
+                        <View key={item.field} className="flex-1">
+                          <Text className="text-xs font-bold text-slate-600">{item.label}</Text>
+                          <Pressable
+                            onPress={() => openManualPicker(item.field)}
+                            className="mt-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3"
+                            accessibilityRole="button"
+                            accessibilityLabel={`Select manual product ${item.field === 'metal_type' ? 'metal' : 'purity'}`}
+                          >
+                            <Text className="text-sm text-slate-800">{item.value || 'Select'}</Text>
+                            <Text className="text-slate-500">⌄</Text>
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                    {exchangeMetalError ? (
+                      <View className="flex-row items-center justify-between gap-2">
+                        <Text className="flex-1 text-xs text-rose-700">{exchangeMetalError}</Text>
+                        <Pressable onPress={() => { loadExchangeMetals(); }}>
+                          <Text className="text-xs font-bold text-primary">Retry</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                    <View className="flex-row gap-3">
+                      <Field
+                        label="Gross weight (g) *"
+                        value={manualProduct.gross_weight}
+                        onChangeText={value => setManualProduct(current => ({ ...current, gross_weight: value }))}
+                        placeholder="Enter gross weight"
+                        keyboardType="decimal-pad"
+                      />
+                      <Field
+                        label="Stone weight (g)"
+                        value={manualProduct.stone_weight}
+                        onChangeText={value => setManualProduct(current => ({ ...current, stone_weight: value }))}
+                        placeholder="0"
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
+                    <Text className="text-xs font-bold text-slate-700">
+                      Net gold weight: {manualNetWeight.toFixed(3)} g
+                    </Text>
+                    <View className="gap-2">
+                      <Text className="text-xs font-bold text-slate-600">Making charge type</Text>
+                      <View className="flex-row gap-2">
+                        {(['Percentage', 'Fixed Amount'] as const).map(type => (
+                          <Pressable
+                            key={type}
+                            onPress={() => setManualProduct(current => ({ ...current, making_charge_type: type }))}
+                            className={`flex-1 rounded-lg border px-2 py-2 ${
+                              manualProduct.making_charge_type === type
+                                ? 'border-primary bg-emerald-50'
+                                : 'border-slate-200 bg-white'
+                            }`}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: manualProduct.making_charge_type === type }}
+                          >
+                            <Text className="text-center text-xs font-semibold text-slate-700">{type}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                      <Field
+                        label={manualProduct.making_charge_type === 'Percentage' ? 'Making charge (%)' : 'Making charge (₹)'}
+                        value={manualProduct.making_charge}
+                        onChangeText={value => setManualProduct(current => ({ ...current, making_charge: value }))}
+                        placeholder="0"
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
+                    <View className="gap-2">
+                      <Text className="text-xs font-bold text-slate-600">Wastage type</Text>
+                      <View className="flex-row gap-2">
+                        {(['Percentage', 'Grams'] as const).map(type => (
+                          <Pressable
+                            key={type}
+                            onPress={() => setManualProduct(current => ({ ...current, wastage_type: type }))}
+                            className={`flex-1 rounded-lg border px-2 py-2 ${
+                              manualProduct.wastage_type === type
+                                ? 'border-primary bg-emerald-50'
+                                : 'border-slate-200 bg-white'
+                            }`}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: manualProduct.wastage_type === type }}
+                          >
+                            <Text className="text-center text-xs font-semibold text-slate-700">{type}</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                      <Field
+                        label={manualProduct.wastage_type === 'Percentage' ? 'Wastage (%)' : 'Wastage (g)'}
+                        value={manualProduct.wastage}
+                        onChangeText={value => setManualProduct(current => ({ ...current, wastage: value }))}
+                        placeholder="0"
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
+                    <Field
+                      label="Rate per gram (₹) *"
+                      value={manualProduct.rate_per_gram || String(manualSelectedRate?.rate_per_gram ?? manualSelectedRate?.rate_per_unit ?? '')}
+                      onChangeText={value => setManualProduct(current => ({ ...current, rate_per_gram: value }))}
+                      placeholder="Enter rate per gram"
+                      keyboardType="decimal-pad"
+                    />
+                    {ratesError ? (
+                      <View className="flex-row items-center justify-between gap-2">
+                        <Text className="flex-1 text-xs text-rose-700">{ratesError}</Text>
+                        <Pressable onPress={() => { loadSupportingData(); }}>
+                          <Text className="text-xs font-bold text-primary">Retry</Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                    <View className="gap-1 rounded-xl bg-white p-3">
+                      <Text className="text-xs font-semibold text-slate-600">
+                        Gold {currency(manualMetalValue)} · Making {currency(manualMakingValue)} · Wastage {currency(manualWastageValue)}
+                      </Text>
+                      <Text className="text-sm font-extrabold text-primary-dark">
+                        Manual item total: {currency(manualPrice)}
+                      </Text>
+                    </View>
+                    <ActionButton label="Add manual product" onPress={addManualProduct} />
+                  </View>
+                )}
               </View>
             ) : null}
 
@@ -1892,6 +2476,11 @@ export default function Billing({
                         <Text className="text-sm font-bold text-slate-800">
                           {product.product_name || 'Product'}
                         </Text>
+                        {product.product_name_ta ? (
+                          <Text className="mt-1 text-xs text-slate-600">
+                            {product.product_name_ta}
+                          </Text>
+                        ) : null}
                         <Text className="mt-1 text-xs text-slate-500">
                           {[product.category, product.purity].filter(Boolean).join(' · ') || '—'}
                         </Text>
@@ -1902,6 +2491,18 @@ export default function Billing({
                           <Text className="mt-1 text-xs text-slate-500">
                             Qty: {product.quantity}
                           </Text>
+                        ) : null}
+                        {product.manual_entry === true ? (
+                          <Pressable
+                            onPress={() =>
+                              setProducts(current => current.filter((_, itemIndex) => itemIndex !== index))
+                            }
+                            className="mt-2 self-start rounded-lg bg-rose-50 px-3 py-2"
+                            accessibilityRole="button"
+                            accessibilityLabel={`Remove ${product.product_name || 'manual product'} from bill`}
+                          >
+                            <Text className="text-xs font-bold text-rose-700">Remove manual item</Text>
+                          </Pressable>
                         ) : null}
                       </View>
                     </View>
@@ -1924,10 +2525,99 @@ export default function Billing({
                 }}
                 className="mt-3 items-center rounded-xl bg-primary py-3.5"
                 accessibilityRole="button"
+                accessibilityLabel="Continue to customer details"
               >
                 <Text className="text-sm font-bold text-white">Next</Text>
               </Pressable>
             </SafeAreaView>
+          </View>
+        ) : null}
+
+        {manualPicker ? (
+          <View className="absolute inset-0 z-50 justify-center bg-black/50 px-6">
+            <Pressable
+              className="absolute inset-0"
+              onPress={() => setManualPicker(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Close manual product picker"
+            />
+            <View className="max-h-[75%] rounded-2xl bg-white p-4">
+              <View className="mb-3 flex-row items-center justify-between">
+                <Text className="text-base font-extrabold text-slate-900">
+                  {manualPicker === 'product_name'
+                    ? 'Select saved product name'
+                    : manualPicker === 'category'
+                      ? 'Select category'
+                      : manualPicker === 'metal_type'
+                        ? 'Select metal type'
+                        : 'Select purity'}
+                </Text>
+                <Pressable
+                  onPress={() => setManualPicker(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close manual product picker"
+                >
+                  <Text className="text-xl font-bold text-slate-500">×</Text>
+                </Pressable>
+              </View>
+              {manualPicker === 'product_name' && isLoadingProductNames ? (
+                <View className="items-center py-6">
+                  <ActivityIndicator color="#004D40" />
+                  <Text className="mt-2 text-sm text-slate-500">Loading saved names…</Text>
+                </View>
+              ) : manualPicker === 'product_name' && productNamesError ? (
+                <View className="gap-3 py-4">
+                  <Text className="text-sm text-rose-700">{productNamesError}</Text>
+                  <ActionButton
+                    label="Retry loading saved names"
+                    onPress={() => { loadBillingProductNames(); }}
+                    secondary
+                  />
+                </View>
+              ) : manualPicker === 'category' && exchangeCategoryError ? (
+                <View className="gap-3 py-4">
+                  <Text className="text-sm text-rose-700">{exchangeCategoryError}</Text>
+                  <ActionButton
+                    label="Retry loading categories"
+                    onPress={() => { loadExchangeCategories(); }}
+                    secondary
+                  />
+                </View>
+              ) : manualPicker !== 'category' &&
+                manualPicker !== 'product_name' &&
+                exchangeMetalError ? (
+                <View className="gap-3 py-4">
+                  <Text className="text-sm text-rose-700">{exchangeMetalError}</Text>
+                  <ActionButton
+                    label="Retry loading metals"
+                    onPress={() => { loadExchangeMetals(); }}
+                    secondary
+                  />
+                </View>
+              ) : manualPickerOptions.length ? (
+                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                  {manualPickerOptions.map(option => (
+                    <Pressable
+                      key={option.value || option.label}
+                      onPress={() => selectManualOption(option.value)}
+                      className="border-b border-slate-100 py-3"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${option.label}`}
+                    >
+                      <Text className="text-sm font-semibold text-slate-800">{option.label}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              ) : (
+                <Text className="py-6 text-center text-sm text-slate-500">
+                  {manualPicker === 'product_name'
+                    ? 'No active saved product names are available.'
+                    : manualPicker === 'purity'
+                      ? 'No purity options are configured for this metal.'
+                      : `No ${manualPicker === 'category' ? 'categories' : 'metal types'} are available.`}
+                </Text>
+              )}
+            </View>
           </View>
         ) : null}
 

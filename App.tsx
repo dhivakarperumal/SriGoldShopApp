@@ -49,6 +49,7 @@ import FundManagement from './src/Admin/FundManagement/Fundmanegement';
 import Receipt from './src/Admin/MorePages/Receipt';
 import Report from './src/Admin/MorePages/Report';
 import HomeSections from './src/Admin/MorePages/HomeSections';
+import ProductNames from './src/Admin/MorePages/ProductNames';
 import AllReview from './src/Admin/Review/AllReview';
 import More from './src/Admin/Screens/More';
 import AdminLayout from './src/Admin/Navigations/AdminLayout';
@@ -85,6 +86,7 @@ const ADMIN_BACK_ROUTES: Record<AdminRoute, AdminRoute | null> = {
   reports: 'more',
   homeSections: 'more',
   reviews: 'more',
+  productNames: 'more',
   more: 'home',
 };
 
@@ -503,6 +505,8 @@ function App() {
                             ? <AllReview onBack={() => navigateAdmin('more')} />
                         : route === 'homeSections'
                           ? <HomeSections onBack={() => navigateAdmin('more')} />
+                          : route === 'productNames'
+                            ? <ProductNames onBack={() => navigateAdmin('more')} />
                     : <AdminHome
                         user={user}
                         onNavigate={navigateAdmin}

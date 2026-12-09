@@ -48,6 +48,7 @@ export type AdminRoute =
   | 'reports'
   | 'homeSections'
   | 'reviews'
+  | 'productNames'
   | 'more';
 
 type AppHeaderProps = {
