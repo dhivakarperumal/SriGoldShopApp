@@ -58,7 +58,8 @@ function AdminLayout({
     activeRoute !== 'receipt' &&
     activeRoute !== 'reviews' &&
     activeRoute !== 'reports' &&
-    activeRoute !== 'homeSections';
+    activeRoute !== 'homeSections' &&
+    activeRoute !== 'productNames';
 
   return (
     <SafeAreaView className="flex-1 bg-primary" edges={['top']}>
