@@ -334,7 +334,7 @@ function More({ onNavigate }: MoreProps) {
           className="mb-3.5 flex-row items-center justify-between rounded-2xl border border-slate-200/90 bg-surface p-4 shadow-xs active:bg-slate-50 active:scale-[0.99]"
           onPress={() => onNavigate('productNames')}
           accessibilityRole="button"
-          accessibilityLabel="Manage bilingual product names"
+          accessibilityLabel="Manage biling product names"
         >
           <View className="flex-row items-center flex-1 pr-3">
             <View className="mr-3.5 h-12 w-12 items-center justify-center rounded-2xl border border-violet-100 bg-violet-50">
