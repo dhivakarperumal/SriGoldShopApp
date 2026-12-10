@@ -15,6 +15,7 @@ import {
 import {
   ActivityIndicator,
   BackHandler,
+  Image,
   StatusBar,
   Text,
   View,
@@ -606,9 +607,36 @@ function App() {
       <AppAlertHost />
       <StatusBar barStyle="dark-content" />
       {isRestoringSession ? (
-        <View className="flex-1 items-center justify-center bg-background">
-          <ActivityIndicator size="large" color="#004D40" />
-          <Text className="mt-3 text-sm font-medium text-muted">Restoring your session...</Text>
+        <View className="flex-1 items-center justify-center overflow-hidden bg-[#faf7ef] px-6">
+          <View className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#e7d29a] opacity-30" />
+          <View className="absolute -bottom-20 -left-16 h-64 w-64 rounded-full bg-[#b9d1c6] opacity-40" />
+          <View className="w-full max-w-sm items-center rounded-[32px] border border-[#eadfc5] bg-white px-6 pb-7 pt-6 shadow-lg">
+            <View className="h-40 w-full items-center justify-center overflow-hidden rounded-2xl bg-white">
+              <Image
+                source={require('./src/Images/logo.png')}
+                className="h-full w-full"
+                resizeMode="contain"
+                accessibilityLabel="Sri Golds logo"
+              />
+            </View>
+            <View className="mt-3 items-center">
+              <Text className="text-2xl font-black uppercase tracking-[3px] text-[#064a36]">
+                Sri Golds
+              </Text>
+              <Text className="mt-1 text-[10px] font-bold uppercase tracking-[2px] text-[#9a6d18]">
+                Gold · Silver · Diamond
+              </Text>
+            </View>
+            <View className="mt-7 flex-row items-center gap-3 rounded-full border border-[#eee2c7] bg-[#fffdf8] px-5 py-3">
+              <ActivityIndicator size="small" color="#064A36" />
+              <Text className="text-xs font-semibold text-slate-600">
+                Restoring your session...
+              </Text>
+            </View>
+            <View className="mt-5 h-1 w-32 overflow-hidden rounded-full bg-[#f0e7d5]">
+              <View className="h-full w-1/3 rounded-full bg-[#d4a638]" />
+            </View>
+          </View>
         </View>
       ) : user ? (
         isAdmin ? (

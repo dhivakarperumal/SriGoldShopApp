@@ -637,7 +637,7 @@ function Loans({
             {[0, 1, 2].map(index => (
               <View
                 key={index}
-                className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+                className="gap-3 rounded-3xl border border-[#e8d8b3] bg-[#fffdf8] p-4"
               >
                 <View className="flex-row items-start justify-between">
                   <View className="flex-1 gap-2">
@@ -647,28 +647,21 @@ function Loans({
                   <AdminSkeleton className="h-7 w-20 rounded-full" />
                 </View>
                 <View className="flex-row items-center gap-3">
-                  <AdminSkeleton className="h-10 w-10 rounded-full" />
+                  <AdminSkeleton className="h-11 w-11 rounded-xl" />
                   <View className="flex-1 gap-2">
                     <AdminSkeleton className="h-4 w-2/3 rounded" />
                     <AdminSkeleton className="h-3 w-1/2 rounded" />
                   </View>
                 </View>
-                <View className="flex-row items-center justify-between border-t border-slate-100 pt-3">
-                  <View className="gap-2">
-                    <AdminSkeleton className="h-3 w-28 rounded" />
-                    <AdminSkeleton className="h-5 w-24 rounded" />
-                  </View>
-                  <View className="gap-2">
-                    <AdminSkeleton className="h-3 w-12 rounded" />
-                    <AdminSkeleton className="h-4 w-14 rounded" />
-                  </View>
+                <View className="flex-row gap-2">
+                  <AdminSkeleton className="h-16 flex-1 rounded-xl" />
+                  <AdminSkeleton className="h-16 w-[30%] rounded-xl" />
                 </View>
                 <View className="flex-row items-center justify-between">
-                  <AdminSkeleton className="h-3 w-1/2 rounded" />
+                  <AdminSkeleton className="h-9 w-1/2 rounded-xl" />
                   <View className="flex-row gap-2">
-                    <AdminSkeleton className="h-9 w-9 rounded-lg" />
-                    <AdminSkeleton className="h-9 w-9 rounded-lg" />
-                    <AdminSkeleton className="h-9 w-9 rounded-lg" />
+                    <AdminSkeleton className="h-10 w-10 rounded-xl" />
+                    <AdminSkeleton className="h-10 w-10 rounded-xl" />
                   </View>
                 </View>
               </View>
@@ -679,120 +672,148 @@ function Loans({
             {paginatedLoans.map(loan => {
               const status = String(getDisplayStatus(loan));
               const overdue = isOverdueActiveLoan(loan, today);
+              const statusBadgeClass = overdue
+                ? 'bg-rose-100 text-rose-800'
+                : statusClass(status);
               const outstanding = loan.outstanding_principal ?? loan.principal_amount;
               return (
                 <View
                   key={loan.id}
-                  className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+                  className="relative overflow-hidden rounded-3xl border border-[#e8d8b3] bg-[#fffdf8] shadow-sm"
                 >
-                  <View className="flex-row items-start justify-between gap-3">
-                    <View className="flex-1">
-                      <Text className="text-xs font-semibold text-slate-500">
-                        {formatDate(loan.loan_date || loan.created_at)}
-                      </Text>
-                      <Text className="mt-1 text-base font-extrabold text-primary-dark">
-                        {loan.loan_number || `Loan #${loan.id}`}
+                  <View className="absolute bottom-4 left-0 top-4 w-1 rounded-r-full bg-primary" />
+                  <View className="gap-3 p-4 pl-5">
+                    <View className="flex-row items-center gap-3">
+                      <View className="h-11 w-11 items-center justify-center rounded-2xl bg-primary">
+                        <Ionicons name="document-text-outline" size={20} color="#F2D58A" />
+                      </View>
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-[9px] font-extrabold uppercase tracking-[1.5px] text-amber-700">
+                          Loan account
+                        </Text>
+                        <Text className="mt-0.5 text-sm font-black text-[#064a36]" numberOfLines={1}>
+                          {loan.loan_number || `Loan #${loan.id}`}
+                        </Text>
+                        <Text className="mt-0.5 text-[10px] font-medium text-slate-500">
+                          {formatDate(loan.loan_date || loan.created_at)}
+                        </Text>
+                      </View>
+                      <Text className={`rounded-full px-2.5 py-1.5 text-[9px] font-extrabold ${statusBadgeClass}`}>
+                        {overdue ? 'Overdue' : status}
                       </Text>
                     </View>
-                    <Text className={`rounded-full px-3 py-1.5 text-xs font-bold ${statusClass(status)}`}>
-                      {status}
-                    </Text>
-                  </View>
 
-                  <View className="flex-row items-center gap-3">
-                    <View className="h-10 w-10 items-center justify-center rounded-full bg-emerald-50">
-                      <Text className="text-sm font-extrabold text-primary">
-                        {String(loan.customer_name || '?').trim().charAt(0).toUpperCase()}
-                      </Text>
+                    <View className="flex-row items-center rounded-2xl border border-emerald-100 bg-white p-3">
+                      <View className="mr-3 h-11 w-11 items-center justify-center rounded-xl border border-[#e8d8b3] bg-[#f7efd9]">
+                        <Text className="text-base font-black text-primary">
+                          {String(loan.customer_name || '?').trim().charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-sm font-extrabold text-slate-900" numberOfLines={1}>
+                          {loan.customer_name || 'Customer'}
+                        </Text>
+                        <Text className="mt-1 text-[10px] font-medium text-slate-500" numberOfLines={1}>
+                          {loan.customer_code || loan.customer_mobile || 'Customer details unavailable'}
+                        </Text>
+                      </View>
                     </View>
-                    <View className="flex-1">
-                      <Text className="text-sm font-bold text-slate-800" numberOfLines={1}>
-                        {loan.customer_name || 'Customer'}
-                      </Text>
-                      <Text className="mt-0.5 text-xs text-slate-500" numberOfLines={1}>
-                        {loan.customer_code || loan.customer_mobile || 'Customer details unavailable'}
-                      </Text>
+
+                    <View className="flex-row gap-2">
+                      <View className="flex-1 rounded-2xl bg-primary px-3.5 py-3">
+                        <Text className="text-[9px] font-extrabold uppercase tracking-wide text-emerald-100">
+                          Outstanding balance
+                        </Text>
+                        <Text className="mt-1 text-lg font-black text-accent-light">
+                          {formatCurrency(outstanding)}
+                        </Text>
+                      </View>
+                      <View className="w-[30%] justify-center rounded-2xl border border-[#eee2c7] bg-white px-3 py-3">
+                        <Text className="text-[9px] font-extrabold uppercase tracking-wide text-slate-400">
+                          Interest
+                        </Text>
+                        <Text className="mt-1 text-base font-black text-[#064a36]">
+                          {getNumber(loan.interest_rate).toFixed(2)}%
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View className={`flex-row items-center gap-2 rounded-xl border px-3 py-2 ${
+                      overdue ? 'border-rose-200 bg-rose-50' : 'border-[#eee2c7] bg-white'
+                    }`}>
+                      <Ionicons
+                        name="calendar-outline"
+                        size={17}
+                        color={overdue ? '#BE123C' : '#80601E'}
+                      />
+                      <View className="min-w-0 flex-1">
+                        <Text className={`text-[9px] font-bold uppercase tracking-wide ${
+                          overdue ? 'text-rose-600' : 'text-slate-400'
+                        }`}>
+                          Maturity date
+                        </Text>
+                        <Text className={`mt-0.5 text-xs font-extrabold ${
+                          overdue ? 'text-rose-800' : 'text-slate-700'
+                        }`}>
+                          {formatDate(loan.maturity_date)}
+                        </Text>
+                      </View>
+                      {overdue ? (
+                        <View className="rounded-full bg-rose-100 px-2.5 py-1">
+                          <Text className="text-[9px] font-extrabold text-rose-800">
+                            {getOverdueDays(loan, today)} days overdue
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <View className="flex-row items-center gap-2 border-t border-[#eee2c7] pt-3">
+                      <Pressable
+                        onPress={() => onOpenLoanDetails?.(loan.id)}
+                        className="min-h-10 flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-primary px-3"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open full details for ${loan.loan_number || loan.id}`}
+                      >
+                        <Ionicons name="eye-outline" size={17} color="#FFFFFF" />
+                        <Text className="text-[10px] font-extrabold text-white">View details</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => printLoan(loan)}
+                        disabled={printingLoanId === loan.id}
+                        className="h-10 w-10 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 disabled:opacity-50"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Print loan agreement for ${loan.loan_number || loan.id}`}
+                        accessibilityHint="Choose English or Tamil, then select an available printer or Save as PDF."
+                      >
+                        {printingLoanId === loan.id ? (
+                          <ActivityIndicator size="small" color="#075985" />
+                        ) : (
+                          <Ionicons name="print-outline" size={18} color="#075985" />
+                        )}
+                      </Pressable>
+                      <Pressable
+                        onPress={() => deleteLoan(loan)}
+                        disabled={deletingLoanId === loan.id}
+                        className="h-10 w-10 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 disabled:opacity-50"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete loan ${loan.loan_number || loan.id}`}
+                      >
+                        {deletingLoanId === loan.id ? (
+                          <ActivityIndicator size="small" color="#BE123C" />
+                        ) : (
+                          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                            <Path
+                              d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6"
+                              stroke="#BE123C"
+                              strokeWidth={1.8}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </Svg>
+                        )}
+                      </Pressable>
                     </View>
                   </View>
-
-                  <View className="flex-row items-center justify-between border-t border-slate-100 pt-3">
-                    <View className="flex-1">
-                      <Text className="text-xs text-slate-500">Outstanding balance</Text>
-                      <Text className="mt-1 text-base font-extrabold text-primary-dark">
-                        {formatCurrency(outstanding)}
-                      </Text>
-                    </View>
-                    <View className="items-end">
-                      <Text className="text-xs text-slate-500">Interest</Text>
-                      <Text className="mt-1 text-sm font-bold text-slate-800">
-                        {getNumber(loan.interest_rate).toFixed(2)}%
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View className="flex-row items-center gap-2">
-                    <Text className={`min-w-0 flex-1 text-xs font-semibold ${overdue ? 'text-rose-700' : 'text-slate-500'}`}>
-                      Maturity: {formatDate(loan.maturity_date)}
-                      {overdue ? ` · ${getOverdueDays(loan, today)} days overdue` : ''}
-                    </Text>
-                    <Pressable
-                      onPress={() => onOpenLoanDetails?.(loan.id)}
-                      className="h-9 w-9 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50"
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open full details for ${loan.loan_number || loan.id}`}
-                    >
-                      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                        <Path
-                          d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"
-                          stroke="#004D40"
-                          strokeWidth={1.8}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        <Path
-                          d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
-                          stroke="#004D40"
-                          strokeWidth={1.8}
-                        />
-                      </Svg>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => printLoan(loan)}
-                      disabled={printingLoanId === loan.id}
-                      className="h-9 w-9 items-center justify-center rounded-lg border border-sky-200 bg-sky-50"
-                      accessibilityRole="button"
-                      accessibilityLabel={`Print loan agreement for ${loan.loan_number || loan.id}`}
-                      accessibilityHint="Choose English or Tamil, then select an available printer or Save as PDF."
-                    >
-                      {printingLoanId === loan.id ? (
-                        <ActivityIndicator size="small" color="#075985" />
-                      ) : (
-                        <Ionicons name="print-outline" size={18} color="#075985" />
-                      )}
-                    </Pressable>
-                    <Pressable
-                      onPress={() => deleteLoan(loan)}
-                      disabled={deletingLoanId === loan.id}
-                      className="h-9 w-9 items-center justify-center rounded-lg border border-rose-200 bg-rose-50"
-                      accessibilityRole="button"
-                      accessibilityLabel={`Delete loan ${loan.loan_number || loan.id}`}
-                    >
-                      {deletingLoanId === loan.id ? (
-                        <ActivityIndicator size="small" color="#BE123C" />
-                      ) : (
-                        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                          <Path
-                            d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6"
-                            stroke="#BE123C"
-                            strokeWidth={1.8}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </Svg>
-                      )}
-                    </Pressable>
-                  </View>
-
                 </View>
               );
             })}
