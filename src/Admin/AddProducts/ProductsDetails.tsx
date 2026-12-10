@@ -4,7 +4,6 @@ import {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Linking,
   Pressable,
@@ -18,6 +17,7 @@ import { Alert } from '../../Components/AppAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import { getProductImageUrl } from '../../utils/productImage';
 
 type Product = Record<string, unknown> & {
@@ -230,9 +230,54 @@ function ProductDetails({
           </Pressable>
           <Text className="text-base font-extrabold text-white">Product Details</Text>
         </View>
-        <SafeAreaView className="flex-1 items-center justify-center bg-background" edges={['bottom', 'left', 'right']}>
-          <ActivityIndicator size="large" color="#004D40" />
-          <Text className="mt-3 text-sm text-muted">Loading product details…</Text>
+        <SafeAreaView className="flex-1 bg-background" edges={['bottom', 'left', 'right']}>
+          <ScrollView
+            className="flex-1"
+            contentContainerClassName="gap-4 px-4 pb-8 pt-4"
+            showsVerticalScrollIndicator={false}
+          >
+            <View className="gap-4 rounded-2xl border border-border bg-surface p-3">
+              <AdminSkeleton className="h-64 w-full rounded-xl" />
+              <View className="flex-row items-start justify-between gap-3">
+                <View className="flex-1 gap-2">
+                  <AdminSkeleton className="h-5 w-3/4 rounded" />
+                  <AdminSkeleton className="h-3 w-1/2 rounded" />
+                </View>
+                <AdminSkeleton className="h-6 w-20 rounded-full" />
+              </View>
+              <AdminSkeleton className="h-3 w-1/3 rounded" />
+              <AdminSkeleton className="h-6 w-1/2 rounded" />
+              <View className="flex-row gap-2">
+                <AdminSkeleton className="h-11 flex-1 rounded-xl" />
+                <AdminSkeleton className="h-11 flex-1 rounded-xl" />
+              </View>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerClassName="gap-2"
+            >
+              {TABS.map(tab => (
+                <AdminSkeleton key={tab.id} className="h-10 w-24 rounded-full" />
+              ))}
+            </ScrollView>
+            {[0, 1].map(section => (
+              <View
+                key={section}
+                className="gap-4 rounded-2xl border border-border bg-surface p-4"
+              >
+                <AdminSkeleton className="h-5 w-1/2 rounded" />
+                <View className="flex-row flex-wrap gap-2">
+                  {[0, 1, 2, 3].map(field => (
+                    <View key={field} className="min-w-[45%] flex-1 gap-2 rounded-xl bg-slate-50 p-3">
+                      <AdminSkeleton className="h-3 w-1/2 rounded" />
+                      <AdminSkeleton className="h-4 w-3/4 rounded" />
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </ScrollView>
         </SafeAreaView>
       </SafeAreaView>
     );

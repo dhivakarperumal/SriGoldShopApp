@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import { getProductImageUrl } from '../../utils/productImage';
 import { createImageDataUri } from '../../utils/imageData';
 
@@ -239,10 +240,41 @@ function LoanDetails({ loanId, onBack, onOpenRenewal, onOpenGoldRelease }: Props
     <View className="flex-1 bg-background">
       <Header onBack={onBack} />
       {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#004D40" />
-          <Text className="mt-3 text-sm text-slate-500">Loading loan details…</Text>
-        </View>
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="gap-4 px-4 pb-8 pt-4"
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 24 }}
+        >
+          <View className="gap-4 rounded-2xl bg-[#003B3B] p-5 shadow-sm">
+            <AdminSkeleton className="h-3 w-20 rounded" />
+            <AdminSkeleton className="h-7 w-2/3 rounded" />
+            <AdminSkeleton className="h-3 w-1/3 rounded" />
+            <View className="flex-row items-center justify-between">
+              <AdminSkeleton className="h-7 w-32 rounded-full" />
+              <AdminSkeleton className="h-10 w-36 rounded-xl" />
+            </View>
+          </View>
+          {[0, 1, 2].map(section => (
+            <View
+              key={section}
+              className="gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm"
+            >
+              <AdminSkeleton className="h-5 w-1/2 rounded" />
+              <View className="flex-row flex-wrap gap-2">
+                {[0, 1, 2, 3, 4, 5].map(field => (
+                  <View key={field} className="min-w-[45%] flex-1 gap-2 rounded-xl bg-slate-50 p-3">
+                    <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    <AdminSkeleton className="h-4 w-3/4 rounded" />
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+          <View className="gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+            <AdminSkeleton className="h-5 w-1/3 rounded" />
+            <AdminSkeleton className="h-48 w-full rounded-xl" />
+          </View>
+        </ScrollView>
       ) : !loan ? (
         <View className="flex-1 items-center justify-center gap-3 px-6">
           <Text className="text-center text-base font-semibold text-slate-700">
