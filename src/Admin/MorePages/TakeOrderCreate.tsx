@@ -706,7 +706,7 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-4 px-4 pb-8 pt-2"
+        contentContainerClassName="gap-4 px-4 pb-5 pt-2"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -989,12 +989,17 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
           </View>
         )}
 
+      </ScrollView>
+
+      <View className="border-t border-slate-200 bg-white px-4 py-3">
         <View className="flex-row gap-2">
           {step === 'products' ? (
             <Pressable
               onPress={goToSummary}
               disabled={!cart.length || invalidWeight}
               className={`flex-1 items-center rounded-xl py-3.5 ${cart.length && !invalidWeight ? 'bg-primary' : 'bg-slate-300'}`}
+              accessibilityRole="button"
+              accessibilityLabel="Continue to order summary"
             >
               <Text className="text-sm font-extrabold text-white">Next · {itemCount} item{itemCount === 1 ? '' : 's'}</Text>
             </Pressable>
@@ -1029,7 +1034,7 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
             </>
           )}
         </View>
-      </ScrollView>
+      </View>
 
       <Modal
         transparent

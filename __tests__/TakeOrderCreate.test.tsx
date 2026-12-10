@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 import api from '../src/api';
 import TakeOrderCreate from '../src/Admin/MorePages/TakeOrderCreate';
 
@@ -54,7 +54,7 @@ beforeEach(() => {
   });
 });
 
-test('highlights an added product card and confirms its quantity', async () => {
+test('keeps Next outside the scroll area and highlights added product cards', async () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = ReactTestRenderer.create(
@@ -64,6 +64,17 @@ test('highlights an added product card and confirms its quantity', async () => {
   });
 
   try {
+    const scrollView = renderer.root.findByType(ScrollView);
+    expect(
+      scrollView.findAllByProps({
+        accessibilityLabel: 'Continue to order summary',
+      }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findByProps({
+        accessibilityLabel: 'Continue to order summary',
+      }),
+    ).toBeTruthy();
     expect(
       renderer.root.findByProps({
         accessibilityLabel: 'Add Silver Ring to take order',
