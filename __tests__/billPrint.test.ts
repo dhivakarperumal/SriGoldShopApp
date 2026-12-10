@@ -87,3 +87,24 @@ test('omits the paid stamp when a balance remains', () => {
 
   expect(html).not.toContain('class="paid-stamp"');
 });
+
+test('uses the bundled Sri Golds logo for default receipts and keeps custom logos', () => {
+  const bundledLogo = 'file:///app/sri-golds-logo.png';
+  const defaultHtml = createBillPrintHtml(
+    { id: 10 },
+    DEFAULT_RECEIPT_SETTINGS,
+    '',
+    bundledLogo,
+  );
+  expect(defaultHtml).toContain(`<img class="logo" src="${bundledLogo}"`);
+  expect(defaultHtml).toContain(`<img class="watermark" src="${bundledLogo}"`);
+
+  const customHtml = createBillPrintHtml(
+    { id: 11 },
+    { ...DEFAULT_RECEIPT_SETTINGS, logoUrl: 'https://cdn.example.com/custom.png' },
+    '',
+    bundledLogo,
+  );
+  expect(customHtml).toContain('src="https://cdn.example.com/custom.png"');
+  expect(customHtml).not.toContain(bundledLogo);
+});

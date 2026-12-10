@@ -1,4 +1,7 @@
-import type { ReceiptSettingsData } from '../MorePages/receiptSettings';
+import {
+  DEFAULT_RECEIPT_SETTINGS,
+  type ReceiptSettingsData,
+} from '../MorePages/receiptSettings';
 
 type BillRecord = Record<string, unknown>;
 
@@ -83,6 +86,7 @@ export function createBillPrintHtml(
   bill: BillRecord,
   settings: ReceiptSettingsData,
   apiBaseUrl: string,
+  bundledLogoUrl = '',
 ): string {
   const products = toRecords(bill.products).map(product => {
     const nestedProduct =
@@ -126,7 +130,13 @@ export function createBillPrintHtml(
       ? 'Exchange Gold'
       : 'Full Payment';
   const paymentMethod = getText(bill, 'payment_method') || 'Not specified';
-  const logoUrl = resolveLogoUrl(settings.logoUrl, apiBaseUrl);
+  const usesDefaultLogo =
+    !settings.logoUrl.trim() ||
+    settings.logoUrl === DEFAULT_RECEIPT_SETTINGS.logoUrl;
+  const logoUrl =
+    usesDefaultLogo && bundledLogoUrl
+      ? bundledLogoUrl
+      : resolveLogoUrl(settings.logoUrl, apiBaseUrl);
   const invoiceNumber =
     getText(bill, 'invoice_no', 'invoice_number') || `BILL-${bill.id ?? 'NEW'}`;
   const itemRows = [

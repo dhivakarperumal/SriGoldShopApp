@@ -636,7 +636,12 @@ export default function Billing({
       setPrintingBillId(String(bill.id));
       try {
         await printHtmlDocument(
-          createBillPrintHtml(bill, settings, API_BASE_URL),
+          createBillPrintHtml(
+            bill,
+            settings,
+            API_BASE_URL,
+            Image.resolveAssetSource(require('../../Images/logo.png'))?.uri,
+          ),
           String(bill.invoice_no || `Bill-${bill.id}`),
         );
       } catch (error) {
