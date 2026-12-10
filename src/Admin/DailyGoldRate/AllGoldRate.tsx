@@ -253,7 +253,7 @@ function AllGoldRate({ onBack, onAddRate, onEditRate, refreshKey = 0 }: Props) {
       <SafeAreaView className="flex-1 bg-background" edges={['bottom', 'left', 'right']}>
         <ScrollView
           className="flex-1"
-          contentContainerClassName="gap-4 px-4 pb-28 pt-5"
+          contentContainerClassName="gap-4 px-4 pb-36 pt-5"
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
@@ -420,7 +420,7 @@ function AllGoldRate({ onBack, onAddRate, onEditRate, refreshKey = 0 }: Props) {
           )}
         </ScrollView>
 
-        <View className="absolute bottom-5 right-5 items-end">
+        <View className="absolute bottom-24 right-5 items-end">
           <View className="h-14 w-14 items-center justify-center">
             <Animated.View
               pointerEvents="none"
