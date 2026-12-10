@@ -127,3 +127,62 @@ test('creates a bilingual product name and updates its active status', async () 
 
   act(() => renderer.unmount());
 });
+
+test('searches, filters and paginates bilingual product names', async () => {
+  const names = Array.from({ length: 22 }, (_, index) => ({
+    id: index + 1,
+    name_en: `Product ${String(index + 1).padStart(2, '0')}`,
+    name_ta: `பெயர் ${index + 1}`,
+    status: index === 21 ? 'Inactive' : 'Active',
+  }));
+  (api.get as jest.Mock).mockResolvedValue({ data: names });
+
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(<ProductNames onBack={jest.fn()} />);
+  });
+
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 01' }),
+  ).not.toHaveLength(0);
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 21' }),
+  ).toHaveLength(0);
+
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Next product name page' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 21' }),
+  ).not.toHaveLength(0);
+
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Filter by status: All statuses' })
+      .props.onPress();
+  });
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Select Inactive' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 22' }),
+  ).not.toHaveLength(0);
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 01' }),
+  ).toHaveLength(0);
+
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Search product names' })
+      .props.onChangeText('பெயர் 22');
+  });
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Edit Product 22' }),
+  ).not.toHaveLength(0);
+
+  act(() => renderer.unmount());
+});

@@ -61,6 +61,7 @@ export default function AdminFilterSelect<Value extends string>({
                     }`}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
+                    accessibilityLabel={`Select ${option.label}`}
                   >
                     <Text className={`text-sm font-semibold ${selected ? 'text-primary-dark' : 'text-slate-700'}`}>
                       {option.label}

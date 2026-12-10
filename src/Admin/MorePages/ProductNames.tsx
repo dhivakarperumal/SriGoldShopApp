@@ -32,7 +32,7 @@ type ProductName = {
 type ProductNameForm = Pick<ProductName, 'name_en' | 'name_ta'>;
 
 const EMPTY_FORM: ProductNameForm = { name_en: '', name_ta: '' };
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 20;
 const STATUS_FILTERS = [
   { label: 'All statuses', value: 'All' },
   { label: 'Active', value: 'Active' },
@@ -349,29 +349,77 @@ function ProductNames({ onBack }: Props) {
           </View>
         ) : null}
 
-       
+        {isLoading ? (
+          <View className="mb-2 flex-row flex-wrap justify-between">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="mb-3 h-[108px] w-[31.5%] justify-between rounded-[18px] border-2 border-[#E6BF5A] bg-[#063D32] p-3"
+              >
+                <View className="flex-row items-center">
+                  <AdminSkeleton className="mr-2 h-6 w-1 rounded-full bg-[#416A5E]" />
+                  <AdminSkeleton className="h-3 w-2/3 rounded bg-[#416A5E]" />
+                </View>
+                <AdminSkeleton className="h-7 w-1/2 rounded bg-[#416A5E]" />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View className="mb-2 flex-row flex-wrap justify-between">
+            <AdminStatCard label="Total names" value={productNames.length} icon="list" tone="green" columns={3} />
+            <AdminStatCard label="Active" value={activeCount} icon="check" tone="blue" columns={3} />
+            <AdminStatCard label="Inactive" value={inactiveCount} icon="pause" tone="purple" columns={3} />
+          </View>
+        )}
+
+        <View className="mb-3">
+          <AdminSearchInput
+            value={search}
+            onChangeText={value => {
+              setSearch(value);
+              setCurrentPage(1);
+            }}
+            placeholder="Search English or Tamil names"
+            accessibilityLabel="Search product names"
+          />
+        </View>
+        <View className="mb-4 flex-row gap-2">
+          <AdminFilterSelect
+            title="Filter by status"
+            value={statusFilter}
+            options={STATUS_FILTERS}
+            onSelect={value => {
+              setStatusFilter(value);
+              setCurrentPage(1);
+            }}
+          />
+        </View>
 
         {isLoading ? (
           <View>
             {[0, 1, 2, 3].map(index => (
               <View
                 key={index}
-                className="mb-4 overflow-hidden rounded-2xl border border-[#E9DFC8] bg-white shadow-sm"
+                className="mb-3 overflow-hidden rounded-2xl border border-[#E9DFC8] bg-white shadow-sm"
               >
-                <View className="h-1 bg-[#F0DFAE]" />
+                <AdminSkeleton className="h-1 bg-[#F0DFAE]" />
                 <View className="p-4">
                   <View className="flex-row items-center gap-3">
                     <AdminSkeleton className="h-12 w-12 rounded-xl" />
                     <View className="flex-1 gap-2">
-                      <AdminSkeleton className="h-3 w-16 rounded" />
-                      <AdminSkeleton className="h-4 w-2/3 rounded" />
+                      <AdminSkeleton className="h-3 w-20 rounded" />
+                      <AdminSkeleton className="h-4 w-3/4 rounded" />
                       <AdminSkeleton className="h-3 w-1/2 rounded" />
                     </View>
                     <AdminSkeleton className="h-6 w-16 rounded-full" />
                   </View>
+                  <View className="mt-4 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-3">
+                    <AdminSkeleton className="h-3 w-20 rounded" />
+                    <AdminSkeleton className="mt-2 h-4 w-2/3 rounded" />
+                  </View>
                   <View className="mt-4 flex-row justify-end gap-2">
-                    <AdminSkeleton className="h-9 w-20 rounded-lg" />
-                    <AdminSkeleton className="h-9 w-20 rounded-lg" />
+                    <AdminSkeleton className="h-10 flex-1 rounded-xl" />
+                    <AdminSkeleton className="h-10 flex-1 rounded-xl" />
                   </View>
                 </View>
               </View>
@@ -383,10 +431,17 @@ function ProductNames({ onBack }: Props) {
               No product names yet. Tap Add New to create one.
             </Text>
           </View>
+        ) : filteredProductNames.length === 0 ? (
+          <View className="items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8">
+            <Text className="text-center text-sm font-semibold text-slate-700">
+              No product names match your filters.
+            </Text>
+            <Text className="mt-1 text-center text-xs text-slate-500">
+              Try a different search or status.
+            </Text>
+          </View>
         ) : (
-          [...productNames]
-            .sort((a, b) => a.name_en.localeCompare(b.name_en))
-            .map(item => (
+          visibleProductNames.map(item => (
               <View
                 key={String(item.id)}
                 className="mb-4 overflow-hidden rounded-2xl border border-[#E9DFC8] bg-white shadow-sm"
@@ -490,8 +545,42 @@ function ProductNames({ onBack }: Props) {
                   </View>
                 </View>
               </View>
-            ))
+          ))
         )}
+
+        {!isLoading && filteredProductNames.length > PAGE_SIZE ? (
+          <View className="mt-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-surface px-4 py-3">
+            <Text className="text-xs text-slate-500">
+              {`${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(
+                safePage * PAGE_SIZE,
+                filteredProductNames.length,
+              )} of ${filteredProductNames.length}`}
+            </Text>
+            <View className="flex-row items-center gap-3">
+              <Pressable
+                className="h-9 w-9 items-center justify-center rounded-lg border border-slate-200 disabled:opacity-40"
+                onPress={() => setCurrentPage(page => Math.max(1, page - 1))}
+                disabled={safePage <= 1}
+                accessibilityRole="button"
+                accessibilityLabel="Previous product name page"
+              >
+                <Text className="text-lg text-slate-700">‹</Text>
+              </Pressable>
+              <Text className="text-xs font-bold text-slate-600">
+                {safePage} / {totalPages}
+              </Text>
+              <Pressable
+                className="h-9 w-9 items-center justify-center rounded-lg border border-slate-200 disabled:opacity-40"
+                onPress={() => setCurrentPage(page => Math.min(totalPages, page + 1))}
+                disabled={safePage >= totalPages}
+                accessibilityRole="button"
+                accessibilityLabel="Next product name page"
+              >
+                <Text className="text-lg text-slate-700">›</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
 
       <Pressable
