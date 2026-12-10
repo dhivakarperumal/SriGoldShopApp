@@ -25,6 +25,7 @@ import api, { API_BASE_URL } from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminStatCard from '../Components/AdminStatCard';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import PulseFab from '../Componets/PulseFab';
 import {
   DEFAULT_RECEIPT_SETTINGS,
   normalizeReceiptSettings,
@@ -2963,7 +2964,7 @@ export default function Billing({
     <View className="flex-1 bg-background">
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-4 px-4 pb-8 pt-4"
+        contentContainerClassName="gap-4 px-4 pb-24 pt-4"
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -3038,7 +3039,6 @@ export default function Billing({
             </View>
             <Ionicons name="chevron-down-outline" size={17} color="#64748B" />
           </Pressable>
-          <ActionButton label="+ New bill" onPress={openNewBill} />
           <View className="flex-row gap-2">
             <Pressable
               onPress={importBillsFromExcel}
@@ -3315,6 +3315,10 @@ export default function Billing({
           </View>
         </View>
       </Modal>
+
+      <View className="absolute bottom-5 right-5 z-20">
+        <PulseFab accessibilityLabel="Create new bill" onPress={openNewBill} />
+      </View>
     </View>
   );
 }
