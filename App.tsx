@@ -108,6 +108,9 @@ function App() {
   const [shouldShowWelcome, setShouldShowWelcome] = useState(false);
   const [adminRoute, setAdminRoute] = useState<AdminRoute>('home');
   const [adminRouteHistory, setAdminRouteHistory] = useState<AdminRoute[]>([]);
+  const [visitedAdminRoutes, setVisitedAdminRoutes] = useState<Set<AdminRoute>>(
+    () => new Set(['home']),
+  );
   const [newCategoryId, setNewCategoryId] = useState('CAT001');
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editingGoldRateSet, setEditingGoldRateSet] = useState<CurrentRateSet | null>(null);
@@ -234,6 +237,7 @@ function App() {
       setUser(null);
       setAdminRoute('home');
       setAdminRouteHistory([]);
+      setVisitedAdminRoutes(new Set(['home']));
       setShowLoginModal(false);
       setAuthScreen('login');
       if (showSuccessMessage) {
@@ -262,6 +266,10 @@ function App() {
     if (route !== adminRoute) {
       setAdminRouteHistory(history => [...history, adminRoute]);
     }
+    setVisitedAdminRoutes(current => {
+      if (current.has(route)) return current;
+      return new Set(current).add(route);
+    });
     setAdminRoute(route);
   };
 
@@ -292,6 +300,7 @@ function App() {
     setUser(authenticatedUser);
     setAdminRoute('home');
     setAdminRouteHistory([]);
+    setVisitedAdminRoutes(new Set(['home']));
   };
 
   const completeWelcome = async (openLogin = false) => {
@@ -581,7 +590,16 @@ function App() {
   };
 
   const adminContent = user ? (
-    <View className="flex-1">{renderAdminScreen(adminRoute)}</View>
+    <View className="flex-1">
+      {[...visitedAdminRoutes].map(route => (
+        <View
+          key={route}
+          className={adminRoute === route ? 'flex-1' : 'hidden'}
+        >
+          {renderAdminScreen(route)}
+        </View>
+      ))}
+    </View>
   ) : null;
 
   return (
