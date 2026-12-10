@@ -1271,7 +1271,7 @@ export default function Billing({
       Alert.alert('Cannot edit bill', 'Bills with payments recorded cannot be edited.');
       return;
     }
-    const savedCustomers = decodeArray<Customer>(bill.customers);
+    const billCustomers = decodeArray<Customer>(bill.customers);
     const savedProducts = decodeArray<BillProduct>(bill.products).reduce<BillProduct[]>(
       (items, product, index) => {
         const isManualEntry = product.manual_entry === true;
@@ -1293,7 +1293,7 @@ export default function Billing({
     );
     const savedExchanges = decodeArray<RecordValue>(bill.exchanges);
     setEditingBill(bill);
-    setCustomer(savedCustomers[0] ?? EMPTY_CUSTOMER);
+    setCustomer(billCustomers[0] ?? EMPTY_CUSTOMER);
     setProducts(
       savedProducts.map(product => ({
         ...product,
@@ -2340,7 +2340,7 @@ export default function Billing({
                   {isLoadingCustomers
                     ? 'Loading saved customers…'
                     : customer.customer_id
-                      ? `Change saved customer · ${customer.name}`
+                      ? `Change saved customer · ${selectedSavedCustomer?.full_name || selectedSavedCustomer?.name || customer.name}`
                       : 'Choose saved customer (optional)'}
                 </Text>
                 <Text className="text-base font-bold text-emerald-700">⌄</Text>
