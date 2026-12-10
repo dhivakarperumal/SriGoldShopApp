@@ -906,7 +906,7 @@ function CustomerCard({
 
   return (
     <Pressable
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-[#F0F7F2] shadow-sm active:border-emerald-300"
+      className="overflow-hidden rounded-2xl border border-[#B6D2C0] bg-[#F0F7F2] shadow-sm active:border-emerald-300"
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`View details for customer ${index}, ${customer.name}`}
@@ -1095,7 +1095,7 @@ function CustomerDetails({
             <Text className="text-xs font-bold text-emerald-800">{records.length} records</Text>
           </View>
           {records.map((record, index) => (
-            <View key={`${record.key}-${index}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-[#F0F7F2] shadow-sm">
+            <View key={`${record.key}-${index}`} className="overflow-hidden rounded-2xl border border-[#B6D2C0] bg-[#F0F7F2] shadow-sm">
               <View className="p-4">
                 <View className="flex-row items-start justify-between gap-3">
                   <View className="min-w-0 flex-1">
@@ -1145,7 +1145,7 @@ function CustomerProfileCard({
   accountStatus?: string;
 }) {
   return (
-    <View className="overflow-hidden rounded-3xl border border-slate-200 bg-[#F0F7F2] shadow-sm">
+    <View className="overflow-hidden rounded-3xl border border-[#B6D2C0] bg-[#F0F7F2] shadow-sm">
       <View className="p-4">
         <View className="flex-row items-start">
           <View className="h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100">
@@ -1226,7 +1226,7 @@ function CustomerSourceCard({
 
   return (
     <Pressable
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-[#F0F7F2] p-4 shadow-sm active:border-emerald-300"
+      className="overflow-hidden rounded-2xl border border-[#B6D2C0] bg-[#F0F7F2] p-4 shadow-sm active:border-emerald-300"
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`View ${summary.records.length} ${SOURCE_LABELS[source]} records`}
