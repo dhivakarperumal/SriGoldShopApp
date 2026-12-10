@@ -13,7 +13,9 @@ import {
 import { Alert } from '../../Components/AppAlert';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
+import PulseFab from '../Componets/PulseFab';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminStatCard from '../Components/AdminStatCard';
 
 type RecordValue = Record<string, unknown>;
 type OrderCustomer = RecordValue & {
@@ -252,21 +254,11 @@ function TakeOrders({ onBack, onAddOrder, onEditOrder, refreshKey = 0 }: Props) 
             </Text>
           </View>
         </View>
-        {!selectedOrder ? (
-          <Pressable
-            onPress={onAddOrder}
-            className="rounded-xl bg-white px-3 py-2.5"
-            accessibilityRole="button"
-            accessibilityLabel="Create take order"
-          >
-            <Text className="text-xs font-extrabold text-primary">+ New Order</Text>
-          </Pressable>
-        ) : null}
       </View>
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="gap-4 px-4 pb-8 pt-4"
+        contentContainerClassName="gap-4 px-4 pb-24 pt-4"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -286,10 +278,11 @@ function TakeOrders({ onBack, onAddOrder, onEditOrder, refreshKey = 0 }: Props) 
           />
         ) : (
           <>
-        <View className="flex-row gap-2">
-          <SummaryCard label="Total" value={loading ? '—' : String(filteredOrders.length)} tint="emerald" />
-          <SummaryCard label="Awaiting" value={loading ? '—' : String(pendingOrders)} tint="amber" />
-          <SummaryCard label="Ready" value={loading ? '—' : String(readyForBilling)} tint="sky" />
+        <View className="mb-1 flex-row flex-wrap justify-between">
+          <AdminStatCard label="Total orders" value={loading ? '—' : filteredOrders.length} icon="list" tone="green" />
+          <AdminStatCard label="Awaiting" value={loading ? '—' : pendingOrders} icon="clock" tone="blue" />
+          <AdminStatCard label="Ready for billing" value={loading ? '—' : readyForBilling} icon="check" tone="purple" />
+          <AdminStatCard label="Outstanding" value={loading ? '—' : formatCurrency(totalDue)} icon="fund" tone="wine" />
         </View>
         <View className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
           <TextInput
@@ -304,11 +297,6 @@ function TakeOrders({ onBack, onAddOrder, onEditOrder, refreshKey = 0 }: Props) 
             <FilterButton label={statusFilter} onPress={() => setFilterTarget('status')} />
             <FilterButton label={paymentFilter} onPress={() => setFilterTarget('payment')} />
           </View>
-          {filteredOrders.length > 0 ? (
-            <Text className="mt-2 text-[10px] font-semibold text-slate-500">
-              Outstanding across results: {formatCurrency(totalDue)}
-            </Text>
-          ) : null}
         </View>
 
         {error ? (
@@ -334,13 +322,8 @@ function TakeOrders({ onBack, onAddOrder, onEditOrder, refreshKey = 0 }: Props) 
               {orders.length ? 'No orders match your filters' : 'No take orders yet'}
             </Text>
             <Text className="mt-1 text-center text-xs text-slate-500">
-              {orders.length ? 'Try another search or filter.' : 'Create a take order and it will appear here.'}
+              {orders.length ? 'Try another search or filter.' : 'Tap the + button to create your first order.'}
             </Text>
-            {!orders.length ? (
-              <Pressable onPress={onAddOrder} className="mt-4 rounded-xl bg-primary px-4 py-3">
-                <Text className="text-xs font-bold text-white">Create Take Order</Text>
-              </Pressable>
-            ) : null}
           </View>
         ) : (
           filteredOrders.map(order => {
@@ -348,56 +331,90 @@ function TakeOrders({ onBack, onAddOrder, onEditOrder, refreshKey = 0 }: Props) 
             const paymentStatus = getPaymentStatus(order);
             const itemCount = order.items.reduce((count, item) => count + getNumber(item.quantity), 0);
             const canEdit = ['Order Placed', 'Confirmed', 'Ready'].includes(status);
+            const statusTone = status === 'Completed'
+              ? { container: 'border-emerald-200 bg-emerald-50', text: 'text-emerald-800' }
+              : status === 'Ready'
+                ? { container: 'border-violet-200 bg-violet-50', text: 'text-violet-800' }
+                : status === 'Confirmed'
+                  ? { container: 'border-sky-200 bg-sky-50', text: 'text-sky-800' }
+                  : { container: 'border-amber-200 bg-amber-50', text: 'text-amber-800' };
+            const paymentTone = paymentStatus === 'Paid'
+              ? { container: 'border-emerald-200 bg-emerald-50', text: 'text-emerald-800' }
+              : paymentStatus === 'Partial'
+                ? { container: 'border-orange-200 bg-orange-50', text: 'text-orange-800' }
+                : { container: 'border-rose-200 bg-rose-50', text: 'text-rose-800' };
             return (
-              <View key={order.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                <View className="border-b border-amber-100 bg-gradient-to-r from-amber-50 to-white p-4">
-                  <View className="flex-row items-start justify-between gap-2">
-                    <View className="flex-1">
-                      <Text className="text-[9px] font-bold uppercase tracking-wider text-amber-700">Take order</Text>
-                      <Text className="mt-0.5 text-base font-black text-slate-900">{order.order_no || `#${order.id}`}</Text>
+              <View key={order.id} className="relative overflow-hidden rounded-3xl border border-[#E8D39D] bg-white shadow-md">
+                <View className="absolute bottom-4 left-0 top-4 w-1 rounded-r-full bg-primary" />
+                <View className="gap-3 bg-[#FFFDF8] p-4 pl-5">
+                  <View className="flex-row items-center gap-3">
+                    <View className="h-11 w-11 items-center justify-center rounded-2xl bg-primary shadow-sm">
+                      <Text className="text-[10px] font-black tracking-wide text-accent-light">TO</Text>
                     </View>
-                    <View className="items-end">
-                      <Text className="text-xs font-extrabold text-slate-900">{formatCurrency(order.total_amount)}</Text>
-                      <Text className={`mt-1 text-[10px] font-bold ${paymentStatus === 'Paid' ? 'text-emerald-700' : paymentStatus === 'Partial' ? 'text-amber-700' : 'text-rose-700'}`}>
-                        {paymentStatus} · Due {formatCurrency(order.balance_due)}
+                    <View className="min-w-0 flex-1">
+                      <Text className="text-[9px] font-extrabold uppercase tracking-[1.5px] text-amber-700">Take order</Text>
+                      <Text className="mt-0.5 text-sm font-black text-slate-900" numberOfLines={1}>
+                        {order.order_no || `#${order.id}`}
+                      </Text>
+                    </View>
+                    <View className="items-end rounded-xl border border-amber-100 bg-white px-3 py-2">
+                      <Text className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Order total</Text>
+                      <Text className="mt-0.5 text-sm font-black text-primary">{formatCurrency(order.total_amount)}</Text>
+                    </View>
+                  </View>
+
+                  <View className="rounded-2xl border border-amber-100/80 bg-white p-3">
+                    <Text className="text-sm font-extrabold text-slate-900">{order.customer.name || 'Customer'}</Text>
+                    <Text className="mt-1 text-xs text-slate-600">{order.customer.phone || 'No phone number'}</Text>
+                    <View className="mt-3 flex-row flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2">
+                      <Text className="text-[10px] font-medium text-slate-500">{formatDate(order.created_at)}</Text>
+                      <View className="h-1 w-1 rounded-full bg-amber-400" />
+                      <Text className="text-[10px] font-semibold text-slate-500">
+                        {itemCount} item{itemCount === 1 ? '' : 's'}
+                      </Text>
+                      <Text className="ml-auto text-[10px] font-semibold text-slate-500">
+                        Due {formatCurrency(order.balance_due)}
                       </Text>
                     </View>
                   </View>
-                  <Text className="mt-3 text-sm font-bold text-slate-800">{order.customer.name || 'Customer'}</Text>
-                  <Text className="mt-0.5 text-xs text-slate-500">
-                    {order.customer.phone || 'No phone'} · {itemCount} item{itemCount === 1 ? '' : 's'}
-                  </Text>
-                  <Text className="mt-1 text-[10px] text-slate-500">{formatDate(order.created_at)}</Text>
-                  <View className="mt-3 flex-row flex-wrap items-center gap-2">
+
+                  <View className="flex-row flex-wrap items-center gap-2">
                     <Pressable
                       onPress={() => setStatusOrderId(order.id)}
                       disabled={!canEdit || updatingOrderId === order.id}
-                      className="min-h-9 flex-row items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 disabled:opacity-60"
+                      className={`min-h-8 flex-row items-center gap-1.5 rounded-full border px-3 py-1.5 disabled:opacity-60 ${statusTone.container}`}
                       accessibilityRole="button"
                       accessibilityLabel={`Change status for ${order.order_no || 'take order'}`}
                     >
                       {updatingOrderId === order.id ? <ActivityIndicator size="small" color="#047857" /> : null}
-                      <Text className="text-[10px] font-extrabold text-emerald-800">{status}</Text>
-                      {canEdit ? <Text className="text-[10px] text-emerald-700">⌄</Text> : null}
+                      <Text className={`text-[10px] font-extrabold ${statusTone.text}`}>{status}</Text>
+                      {canEdit ? <Text className="text-[10px] text-slate-500">⌄</Text> : null}
                     </Pressable>
+                    <View className={`min-h-8 justify-center rounded-full border px-3 py-1.5 ${paymentTone.container}`}>
+                      <Text className={`text-[10px] font-extrabold ${paymentTone.text}`}>{paymentStatus}</Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View className="flex-row items-center justify-end gap-2 border-t border-amber-100 bg-white px-4 py-3">
                     <Pressable
                       onPress={() => setSelectedOrderId(order.id)}
-                      className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 py-2"
+                      className="min-h-9 flex-row items-center justify-center rounded-xl border border-primary/20 bg-emerald-50 px-4 py-2"
                       accessibilityRole="button"
                       accessibilityLabel={`View details for ${order.order_no || `order ${order.id}`}`}
                     >
-                      <Text className="text-[10px] font-bold text-slate-700">Details</Text>
+                      <Text className="text-[10px] font-extrabold text-primary">View details</Text>
                     </Pressable>
                     {canEdit ? (
                       <Pressable
                         onPress={() => onEditOrder(order)}
-                        className="min-h-9 rounded-lg bg-primary px-3 py-2"
+                        className="min-h-9 flex-row items-center justify-center rounded-xl bg-primary px-4 py-2"
                         accessibilityRole="button"
+                        accessibilityLabel={`Edit ${order.order_no || 'take order'}`}
                       >
-                        <Text className="text-[10px] font-bold text-white">Edit</Text>
+                        <Text className="text-[10px] font-extrabold text-white">Edit</Text>
                       </Pressable>
                     ) : null}
-                  </View>
                 </View>
               </View>
             );
@@ -406,6 +423,12 @@ function TakeOrders({ onBack, onAddOrder, onEditOrder, refreshKey = 0 }: Props) 
           </>
         )}
       </ScrollView>
+
+      {!selectedOrder ? (
+        <View className="absolute bottom-5 right-5 z-20">
+          <PulseFab accessibilityLabel="Create take order" onPress={onAddOrder} />
+        </View>
+      ) : null}
 
       <Modal
         transparent
@@ -648,20 +671,6 @@ function DetailField({ label, value }: { label: string; value: string }) {
     <View className="flex-row items-start justify-between gap-4 border-t border-slate-100 py-2 first:border-t-0">
       <Text className="w-20 text-xs text-slate-500">{label}</Text>
       <Text className="flex-1 text-right text-xs font-semibold text-slate-800">{value}</Text>
-    </View>
-  );
-}
-
-function SummaryCard({ label, value, tint }: { label: string; value: string; tint: 'emerald' | 'amber' | 'sky' }) {
-  const style = {
-    emerald: 'border-emerald-100 bg-emerald-50 text-emerald-800',
-    amber: 'border-amber-100 bg-amber-50 text-amber-800',
-    sky: 'border-sky-100 bg-sky-50 text-sky-800',
-  }[tint];
-  return (
-    <View className={`flex-1 rounded-xl border p-3 ${style}`}>
-      <Text className="text-[9px] font-extrabold uppercase">{label}</Text>
-      <Text className="mt-1 text-xl font-black">{value}</Text>
     </View>
   );
 }

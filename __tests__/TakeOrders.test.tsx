@@ -74,14 +74,23 @@ beforeEach(() => {
 
 test('opens a take-order detail page with customer, products, totals and reference', async () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
+  const onAddOrder = jest.fn();
   await act(async () => {
     renderer = ReactTestRenderer.create(
-      <TakeOrders onBack={jest.fn()} onAddOrder={jest.fn()} onEditOrder={jest.fn()} />,
+      <TakeOrders onBack={jest.fn()} onAddOrder={onAddOrder} onEditOrder={jest.fn()} />,
     );
     await new Promise<void>(resolve => setImmediate(resolve));
   });
 
   try {
+    expect(renderer.root.findByProps({ accessibilityLabel: 'Total orders: 1' })).toBeTruthy();
+    expect(renderer.root.findByProps({ accessibilityLabel: 'Outstanding: ₹39,600' })).toBeTruthy();
+    expect(renderer.root.findByProps({ accessibilityLabel: 'Create take order' })).toBeTruthy();
+    act(() => {
+      renderer.root.findByProps({ accessibilityLabel: 'Create take order' }).props.onPress();
+    });
+    expect(onAddOrder).toHaveBeenCalledTimes(1);
+
     act(() => {
       renderer.root
         .findByProps({ accessibilityLabel: 'View details for SR-TO-001' })
