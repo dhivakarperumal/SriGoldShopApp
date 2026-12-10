@@ -23,6 +23,8 @@ import api from '../../api';
 import AdminSkeleton from '../Components/AdminSkeleton';
 import PulseFab from '../Componets/PulseFab';
 import AdminStatCard from '../Components/AdminStatCard';
+import AdminSearchInput from '../Components/AdminSearchInput';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
 
 type Customer = {
   id: string | number;
@@ -453,47 +455,25 @@ function Customer({ onBack, openCreateOnMount = false, onCreateOpened }: Props) 
             <AdminStatCard label="Inactive" value={inactiveCount} icon="pause" tone="wine" />
           </View>
 
-          <View className="gap-3 rounded-2xl border border-slate-200 bg-surface p-4">
-            <View className="flex-row items-center rounded-xl border border-slate-200 bg-white px-3">
-              <Text className="mr-2 text-base text-slate-400">⌕</Text>
-              <TextInput
-                className="h-11 flex-1 text-sm text-slate-900"
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search name, phone, email..."
-                placeholderTextColor="#94A3B8"
-                autoCapitalize="none"
-              />
-              {search ? (
-                <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search">
-                  <Text className="px-1 text-base text-slate-400">×</Text>
-                </Pressable>
-              ) : null}
-            </View>
+          <View className="mb-3">
+            <AdminSearchInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search name, phone, email..."
+              accessibilityLabel="Search customers"
+            />
+          </View>
 
-            <View className="flex-row flex-wrap gap-2">
-              {(['All', 'Active', 'Inactive'] as const).map(status => (
-                <Pressable
-                  key={status}
-                  className={`rounded-full border px-4 py-2 ${
-                    statusFilter === status
-                      ? 'border-primary bg-primary'
-                      : 'border-slate-200 bg-white'
-                  }`}
-                  onPress={() => setStatusFilter(status)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: statusFilter === status }}
-                >
-                  <Text
-                    className={`text-xs font-bold ${
-                      statusFilter === status ? 'text-white' : 'text-slate-600'
-                    }`}
-                  >
-                    {status}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+          <View className="mb-4 flex-row gap-2">
+            <AdminFilterSelect
+              title="Status"
+              value={statusFilter}
+              options={(['All', 'Active', 'Inactive'] as const).map(status => ({
+                label: status,
+                value: status,
+              }))}
+              onSelect={value => setStatusFilter(value as StatusFilter)}
+            />
           </View>
 
           {isLoading ? (

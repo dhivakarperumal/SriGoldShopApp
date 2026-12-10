@@ -13,7 +13,6 @@ import {
   StatusBar,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Alert } from '../../Components/AppAlert';
@@ -21,6 +20,7 @@ import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminSearchInput from '../Components/AdminSearchInput';
 
 export type Category = {
   catId: string;
@@ -199,14 +199,14 @@ function CategoriesAll({ onBack, onAddCategory, onEditCategory }: CategoriesAllP
           />
         }
       >
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search category name or ID"
-          placeholderTextColor="#94A3B8"
-          className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-slate-800"
-          accessibilityLabel="Search categories"
-        />
+        <View className="mb-4">
+          <AdminSearchInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search category name or ID"
+            accessibilityLabel="Search categories"
+          />
+        </View>
 
         {loadError ? (
           <View className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4">

@@ -17,6 +17,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
+import AdminSearchInput from '../Components/AdminSearchInput';
 import AdminStatCard from '../Components/AdminStatCard';
 
 type Props = { onBack: () => void; onAddDealer: () => void };
@@ -173,7 +175,6 @@ function Dealers({ onBack, onAddDealer }: Props) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<(typeof FILTERS)[number]>('All');
-  const [isStatusPickerVisible, setIsStatusPickerVisible] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -366,45 +367,29 @@ function Dealers({ onBack, onAddDealer }: Props) {
           </View>
         )}
 
-        <View className="flex-row items-center rounded-xl border border-border bg-surface px-3">
-          <Text className="mr-2 text-base text-[#80601e]">⌕</Text>
-          <TextInput
-            value={search}
-            onChangeText={value => {
+        <AdminSearchInput
+          value={search}
+          onChangeText={value => {
+            setPage(1);
+            setSearch(value);
+          }}
+          placeholder="Dealer, code, contact, or phone"
+          accessibilityLabel="Search dealers"
+        />
+        <View className="flex-row gap-2">
+          <AdminFilterSelect
+            title="Filter by dealer status"
+            value={status}
+            options={FILTERS.map(filter => ({
+              label: filter === 'All' ? 'All statuses' : filter,
+              value: filter,
+            }))}
+            onSelect={filter => {
               setPage(1);
-              setSearch(value);
+              setStatus(filter);
             }}
-            placeholder="Dealer, code, contact, or phone"
-            placeholderTextColor="#94A3B8"
-            autoCapitalize="none"
-            className="min-h-11 flex-1 text-sm text-slate-800"
-            accessibilityLabel="Search dealers"
           />
-          {search ? (
-            <Pressable
-              onPress={() => {
-                setPage(1);
-                setSearch('');
-              }}
-              className="px-1"
-              accessibilityRole="button"
-              accessibilityLabel="Clear dealer search"
-            >
-              <Text className="text-base text-slate-400">×</Text>
-            </Pressable>
-          ) : null}
         </View>
-        <Pressable
-          onPress={() => setIsStatusPickerVisible(true)}
-          className="min-h-12 flex-row items-center justify-between rounded-xl border border-border bg-surface px-3"
-          accessibilityRole="button"
-          accessibilityLabel={`Status filter: ${status === 'All' ? 'All statuses' : status}`}
-        >
-          <Text className="flex-1 text-xs font-semibold text-slate-800" numberOfLines={1}>
-            {status === 'All' ? 'All statuses' : status}
-          </Text>
-          <Text className="ml-2 text-sm text-slate-500">⌄</Text>
-        </Pressable>
 
         {error ? (
           <View className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
@@ -494,43 +479,6 @@ function Dealers({ onBack, onAddDealer }: Props) {
         onChange={updateForm}
         onSave={saveDealer}
       />
-      <Modal
-        visible={isStatusPickerVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setIsStatusPickerVisible(false)}
-      >
-        <DealerModalBackdrop onClose={() => setIsStatusPickerVisible(false)}>
-          <Text className="text-lg font-bold text-slate-900">Filter by status</Text>
-          <Text className="mt-1 text-xs text-muted">Choose which dealer records to show.</Text>
-          <View className="mt-4">
-            {FILTERS.map(option => {
-              const isSelected = status === option;
-              return (
-                <Pressable
-                  key={option}
-                  onPress={() => {
-                    setPage(1);
-                    setStatus(option);
-                    setIsStatusPickerVisible(false);
-                  }}
-                  className={`mb-2 flex-row items-center justify-between rounded-xl border px-4 py-3 ${
-                    isSelected ? 'border-primary bg-primary/10' : 'border-border bg-surface'
-                  }`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={`Filter dealers ${option}`}
-                >
-                  <Text className={`text-sm font-semibold ${isSelected ? 'text-primary-dark' : 'text-slate-700'}`}>
-                    {option === 'All' ? 'All statuses' : option}
-                  </Text>
-                  {isSelected ? <Text className="font-bold text-primary">✓</Text> : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        </DealerModalBackdrop>
-      </Modal>
     </View>
   );
 }
@@ -758,20 +706,6 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
     <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
       <Text className="text-sm font-extrabold text-slate-900">{title}</Text>
       {children}
-    </View>
-  );
-}
-
-function DealerModalBackdrop({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  return (
-    <View className="flex-1 justify-center bg-slate-950/50 px-5">
-      <Pressable
-        className="absolute inset-0"
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel="Close dialog"
-      />
-      <View className="rounded-2xl bg-surface p-5">{children}</View>
     </View>
   );
 }

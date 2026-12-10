@@ -9,13 +9,13 @@ import {
   ScrollView,
   StatusBar,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import api from '../../api';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminSearchInput from '../Components/AdminSearchInput';
 import AdminStatCard from '../Components/AdminStatCard';
 
 type SourceKey = 'users' | 'loans' | 'orders' | 'bills';
@@ -555,26 +555,16 @@ function UserManagement({ onBack }: { onBack: () => void }) {
               </View>
             )}
 
-            <View className="gap-3 rounded-2xl border border-slate-200 bg-surface p-4">
-              <View className="flex-row items-center rounded-xl border border-slate-200 bg-white px-3">
-                <Text className="mr-2 text-base text-slate-400">⌕</Text>
-                <TextInput
-                  className="h-11 flex-1 text-sm text-slate-900"
-                  value={search}
-                  onChangeText={value => {
-                    setSearch(value);
-                    setCurrentPage(1);
-                  }}
-                  placeholder="Search name, phone, email, status..."
-                  placeholderTextColor="#94A3B8"
-                  autoCapitalize="none"
-                />
-                {search ? (
-                  <Pressable onPress={() => setSearch('')} accessibilityLabel="Clear search">
-                    <Text className="px-1 text-base text-slate-400">×</Text>
-                  </Pressable>
-                ) : null}
-              </View>
+            <View className="gap-3">
+              <AdminSearchInput
+                value={search}
+                onChangeText={value => {
+                  setSearch(value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search name, phone, email, status..."
+                accessibilityLabel="Search users"
+              />
 
               <View className="flex-row gap-2">
                 <FilterDropdown
@@ -820,7 +810,7 @@ function FilterDropdown({
   return (
     <Pressable
       onPress={onPress}
-      className="min-h-12 min-w-0 flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-surface px-2.5"
+      className="min-h-12 min-w-0 flex-1 flex-row items-center justify-between rounded-xl border border-border bg-surface px-3"
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >

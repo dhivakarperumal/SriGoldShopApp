@@ -9,7 +9,6 @@ import {
   RefreshControl,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Alert } from '../../Components/AppAlert';
@@ -20,6 +19,8 @@ import api from '../../api';
 import PulseFab from '../Componets/PulseFab';
 import AdminSkeleton from '../Components/AdminSkeleton';
 import AdminStatCard from '../Components/AdminStatCard';
+import AdminSearchInput from '../Components/AdminSearchInput';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
 import CreateCustomers, { type LoanCustomer } from './CreateCustomers';
 import LoanCUstomerdetails from './LoanCUstomerdetails';
 
@@ -226,28 +227,24 @@ function LoanCustomerManagement({
               <AdminStatCard label="KYC pending" value={pendingCount} icon="clock" tone="purple" columns={3} />
             </View>
           )}
-          <View className="gap-3 rounded-2xl border border-[#E8D39D] bg-[#FFFCF5] p-3 shadow-sm">
-            <TextInput
+          <View className="mb-3">
+            <AdminSearchInput
               value={search}
               onChangeText={setSearch}
               placeholder="Search name, code, mobile, city..."
-              placeholderTextColor="#94A3B8"
               accessibilityLabel="Search loan customers"
-              className="rounded-xl border border-[#E9DFC8] bg-white px-3.5 py-3 text-sm text-slate-800"
             />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-              {(['All', 'Pending', 'Verified', 'Rejected'] as KycFilter[]).map(status => (
-                <Pressable
-                  key={status}
-                  onPress={() => setKycFilter(status)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: kycFilter === status }}
-                  className={`rounded-full border px-3.5 py-2 ${kycFilter === status ? 'border-[#064A36] bg-[#064A36]' : 'border-[#E9DFC8] bg-white'}`}
-                >
-                  <Text className={`text-xs font-bold ${kycFilter === status ? 'text-white' : 'text-slate-600'}`}>{status}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
+          </View>
+          <View className="mb-4 flex-row gap-2">
+            <AdminFilterSelect
+              title="KYC status"
+              value={kycFilter}
+              options={(['All', 'Pending', 'Verified', 'Rejected'] as const).map(status => ({
+                label: status,
+                value: status,
+              }))}
+              onSelect={value => setKycFilter(value as KycFilter)}
+            />
           </View>
 
           {loading ? (

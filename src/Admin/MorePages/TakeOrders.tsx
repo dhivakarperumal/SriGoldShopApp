@@ -7,7 +7,6 @@ import {
   RefreshControl,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -16,6 +15,8 @@ import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import PulseFab from '../Componets/PulseFab';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
+import AdminSearchInput from '../Components/AdminSearchInput';
 import AdminStatCard from '../Components/AdminStatCard';
 
 type RecordValue = Record<string, unknown>;
@@ -159,7 +160,6 @@ function TakeOrders({ onBack, onAddOrder, onEditOrder, refreshKey = 0 }: Props) 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [paymentFilter, setPaymentFilter] = useState('All payments');
-  const [filterTarget, setFilterTarget] = useState<'status' | 'payment' | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | number | null>(null);
   const [statusOrderId, setStatusOrderId] = useState<string | number | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | number | null>(null);
@@ -287,17 +287,27 @@ function TakeOrders({ onBack, onAddOrder, onEditOrder, refreshKey = 0 }: Props) 
           <AdminStatCard label="Outstanding" value={loading ? '—' : formatCurrency(totalDue)} icon="fund" tone="wine" />
         </View>
         <View className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search order, customer, phone or product"
-            placeholderTextColor="#94A3B8"
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-800"
-            accessibilityLabel="Search take orders"
-          />
-          <View className="mt-2 flex-row gap-2">
-            <FilterButton label={statusFilter} onPress={() => setFilterTarget('status')} />
-            <FilterButton label={paymentFilter} onPress={() => setFilterTarget('payment')} />
+          <View className="mb-3">
+            <AdminSearchInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search order, customer, phone or product"
+              accessibilityLabel="Search take orders"
+            />
+          </View>
+          <View className="flex-row flex-wrap gap-2">
+            <AdminFilterSelect
+              title="Order status"
+              value={statusFilter}
+              options={STATUS_FILTERS.map(option => ({ label: option, value: option }))}
+              onSelect={setStatusFilter}
+            />
+            <AdminFilterSelect
+              title="Payment status"
+              value={paymentFilter}
+              options={PAYMENT_FILTERS.map(option => ({ label: option, value: option }))}
+              onSelect={setPaymentFilter}
+            />
           </View>
         </View>
 
@@ -431,37 +441,6 @@ function TakeOrders({ onBack, onAddOrder, onEditOrder, refreshKey = 0 }: Props) 
           <PulseFab accessibilityLabel="Create take order" onPress={onAddOrder} />
         </View>
       ) : null}
-
-      <Modal
-        transparent
-        visible={filterTarget !== null}
-        animationType="fade"
-        onRequestClose={() => setFilterTarget(null)}
-      >
-        <Pressable className="flex-1 justify-end bg-slate-950/40" onPress={() => setFilterTarget(null)}>
-          <View className="rounded-t-3xl bg-white px-4 pb-8 pt-5">
-            <Text className="mb-3 text-base font-extrabold text-slate-900">
-              {filterTarget === 'status' ? 'Filter by order status' : 'Filter by payment status'}
-            </Text>
-            {(filterTarget === 'status' ? STATUS_FILTERS : PAYMENT_FILTERS).map(option => {
-              const selected = filterTarget === 'status' ? statusFilter === option : paymentFilter === option;
-              return (
-                <Pressable
-                  key={option}
-                  onPress={() => {
-                    if (filterTarget === 'status') setStatusFilter(option);
-                    else setPaymentFilter(option);
-                    setFilterTarget(null);
-                  }}
-                  className={`mb-2 rounded-xl border px-4 py-3 ${selected ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'}`}
-                >
-                  <Text className={`text-sm font-bold ${selected ? 'text-emerald-800' : 'text-slate-700'}`}>{option}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Pressable>
-      </Modal>
 
       <Modal
         transparent
@@ -793,15 +772,6 @@ function DetailField({ label, value }: { label: string; value: string }) {
       <Text className="w-20 text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</Text>
       <Text className="flex-1 text-right text-xs font-semibold leading-5 text-slate-800">{value}</Text>
     </View>
-  );
-}
-
-function FilterButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} className="flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-      <Text className="mr-2 flex-1 text-xs font-semibold text-slate-600" numberOfLines={1}>{label}</Text>
-      <Text className="text-slate-400">⌄</Text>
-    </Pressable>
   );
 }
 

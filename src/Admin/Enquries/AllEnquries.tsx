@@ -13,7 +13,6 @@ import {
   ScrollView,
   StatusBar,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Alert } from '../../Components/AppAlert';
@@ -23,6 +22,8 @@ import api from '../../api';
 import AddEnquries, { type EnquiryRecord } from './AddEnquries';
 import AdminSkeleton from '../Components/AdminSkeleton';
 import AdminStatCard from '../Components/AdminStatCard';
+import AdminSearchInput from '../Components/AdminSearchInput';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
 
 type Props = {
   onBack: () => void;
@@ -319,43 +320,29 @@ function AllEnquries({ onBack }: Props) {
             </View>
           )}
 
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search name, phone, email or product"
-            placeholderTextColor="#94A3B8"
-            accessibilityLabel="Search enquiries"
-            className="mb-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800"
-          />
+          <View className="mb-3">
+            <AdminSearchInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search name, phone, email or product"
+              accessibilityLabel="Search enquiries"
+            />
+          </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
-            <View className="flex-row gap-2">
-              {visibleStatuses.map(status => (
-                <Pressable
-                  key={status}
-                  onPress={() => {
-                    setPage(1);
-                    setStatusFilter(status);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: statusFilter === status }}
-                  className={`rounded-full border px-3 py-2 ${
-                    statusFilter === status
-                      ? 'border-primary bg-primary'
-                      : 'border-slate-200 bg-white'
-                  }`}
-                >
-                  <Text
-                    className={`text-xs font-bold ${
-                      statusFilter === status ? 'text-white' : 'text-slate-600'
-                    }`}
-                  >
-                    {status === 'All' ? 'All statuses' : status}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </ScrollView>
+          <View className="mb-4 flex-row gap-2">
+            <AdminFilterSelect
+              title="Status"
+              value={statusFilter}
+              options={visibleStatuses.map(status => ({
+                label: status === 'All' ? 'All statuses' : status,
+                value: status,
+              }))}
+              onSelect={value => {
+                setPage(1);
+                setStatusFilter(value as EnquiryStatus);
+              }}
+            />
+          </View>
 
           {isLoading ? (
             <View className="gap-3">

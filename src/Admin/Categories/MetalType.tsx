@@ -12,7 +12,6 @@ import {
   RefreshControl,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Alert } from '../../Components/AppAlert';
@@ -28,6 +27,8 @@ import AddMetaltype, {
   type MetalFormData,
   type MetalImageSelection,
 } from './AddMetaltype';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
+import AdminSearchInput from '../Components/AdminSearchInput';
 import AdminStatCard from '../Components/AdminStatCard';
 
 type Metal = {
@@ -493,34 +494,25 @@ function MetalType({
           <AdminStatCard label="Inactive" value={inactiveCount} icon="pause" tone="purple" columns={3} />
         </View>
 
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search metals, purity, or description"
-          placeholderTextColor="#94A3B8"
-          className="mb-3 rounded-xl border border-border bg-surface px-4 py-3 text-sm text-slate-800"
-          accessibilityLabel="Search metal types"
-        />
+        <View className="mb-3">
+          <AdminSearchInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search metals, purity, or description"
+            accessibilityLabel="Search metal types"
+          />
+        </View>
         <View className="mb-4 flex-row gap-2">
-          {(['All', 'Active', 'Inactive'] as const).map(status => (
-            <Pressable
-              key={status}
-              className={`rounded-full px-4 py-2 ${
-                statusFilter === status ? 'bg-primary' : 'border border-border bg-surface'
-              }`}
-              onPress={() => setStatusFilter(status)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: statusFilter === status }}
-            >
-              <Text
-                className={`text-xs font-bold ${
-                  statusFilter === status ? 'text-white' : 'text-slate-600'
-                }`}
-              >
-                {status === 'All' ? 'All statuses' : status}
-              </Text>
-            </Pressable>
-          ))}
+          <AdminFilterSelect
+            title="Metal status"
+            value={statusFilter}
+            options={[
+              { label: 'All statuses', value: 'All' },
+              { label: 'Active', value: 'Active' },
+              { label: 'Inactive', value: 'Inactive' },
+            ]}
+            onSelect={value => setStatusFilter(value as 'All' | 'Active' | 'Inactive')}
+          />
         </View>
 
         {loadError ? (

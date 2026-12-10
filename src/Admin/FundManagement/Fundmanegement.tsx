@@ -20,6 +20,8 @@ import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import AdminStatCard from '../Components/AdminStatCard';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
+import AdminSearchInput from '../Components/AdminSearchInput';
 
 type Props = {
   onBack: () => void;
@@ -476,49 +478,38 @@ function FundManagement({ onBack }: Props) {
             </View>
           ) : null}
 
-          <TextInput
-            value={search}
-            onChangeText={value => {
-              setPage(1);
-              setSearch(value);
-            }}
-            placeholder="Search customer, reference or category"
-            placeholderTextColor="#94A3B8"
-            accessibilityLabel="Search transactions"
-            className="mb-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800"
-          />
+          <View className="mb-3">
+            <AdminSearchInput
+              value={search}
+              onChangeText={value => {
+                setPage(1);
+                setSearch(value);
+              }}
+              placeholder="Search customer, reference or category"
+              accessibilityLabel="Search transactions"
+            />
+          </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-2">
-            <View className="flex-row gap-2">
-              {TYPE_FILTERS.map(filter => (
-                <FilterChip
-                  key={filter.value}
-                  label={filter.label}
-                  selected={transactionFilter === filter.value}
-                  onPress={() => {
-                    setPage(1);
-                    setTransactionFilter(filter.value);
-                  }}
-                />
-              ))}
-            </View>
-          </ScrollView>
-
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-3">
-            <View className="flex-row gap-2">
-              {DATE_FILTERS.map(filter => (
-                <FilterChip
-                  key={filter.value}
-                  label={filter.label}
-                  selected={datePreset === filter.value}
-                  onPress={() => {
-                    setPage(1);
-                    setDatePreset(filter.value);
-                  }}
-                />
-              ))}
-            </View>
-          </ScrollView>
+          <View className="mb-3 flex-row flex-wrap gap-2">
+            <AdminFilterSelect
+              title="Transaction type"
+              value={transactionFilter}
+              options={TYPE_FILTERS}
+              onSelect={value => {
+                setPage(1);
+                setTransactionFilter(value as TransactionFilter);
+              }}
+            />
+            <AdminFilterSelect
+              title="Date range"
+              value={datePreset}
+              options={DATE_FILTERS}
+              onSelect={value => {
+                setPage(1);
+                setDatePreset(value as DatePreset);
+              }}
+            />
+          </View>
 
           {datePreset === 'custom' ? (
             <View className="mb-4 flex-row gap-3">
@@ -883,31 +874,6 @@ function EntryButton({
     >
       <Text className="mr-1 text-base font-bold text-white">+</Text>
       <Text className="text-[11px] font-extrabold text-white">{label}</Text>
-    </Pressable>
-  );
-}
-
-function FilterChip({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      className={`rounded-full border px-3 py-2 ${
-        selected ? 'border-primary bg-primary' : 'border-slate-200 bg-white'
-      }`}
-    >
-      <Text className={`text-xs font-bold ${selected ? 'text-white' : 'text-slate-600'}`}>
-        {label}
-      </Text>
     </Pressable>
   );
 }

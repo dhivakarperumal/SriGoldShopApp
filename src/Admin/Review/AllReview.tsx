@@ -8,7 +8,6 @@ import {
 import {
   Animated,
   Image,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,11 +17,13 @@ import {
   View,
 } from 'react-native';
 import { Alert } from '../../Components/AppAlert';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchImageLibrary } from 'react-native-image-picker';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
+import AdminSearchInput from '../Components/AdminSearchInput';
 import AdminStatCard from '../Components/AdminStatCard';
 
 type Props = {
@@ -59,7 +60,6 @@ type ReviewResponse = {
 
 type StatusFilter = 'All' | 'Pending' | 'Published' | 'Flagged';
 type RatingFilter = 1 | 2 | 3 | 4 | 5 | null;
-type ActiveFilterMenu = 'status' | 'rating' | null;
 
 type NewReview = {
   user_name: string;
@@ -134,13 +134,11 @@ const normalizeReviews = (value: unknown): ReviewRecord[] => {
 };
 
 function AllReview({ onBack }: Props) {
-  const insets = useSafeAreaInsets();
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [stats, setStats] = useState(EMPTY_STATS);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>(null);
-  const [activeFilterMenu, setActiveFilterMenu] = useState<ActiveFilterMenu>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -336,7 +334,6 @@ function AllReview({ onBack }: Props) {
     }
   };
 
-  const statusOptions: StatusFilter[] = ['All', 'Pending', 'Published', 'Flagged'];
   const newReviewImageUrl = newReview.review_image
     ? getProductImageUrl({ image: newReview.review_image })
     : undefined;
@@ -479,25 +476,36 @@ function AllReview({ onBack }: Props) {
             </View>
           )}
 
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search reviews, products or customers"
-            placeholderTextColor="#94A3B8"
-            accessibilityLabel="Search reviews"
-            className="mb-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800"
-          />
-
-          <View className="mb-4 flex-row gap-3">
-            <FilterSelect
-              label="Status"
-              value={statusFilter}
-              onPress={() => setActiveFilterMenu('status')}
+          <View className="mb-3">
+            <AdminSearchInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search reviews, products or customers"
+              accessibilityLabel="Search reviews"
             />
-            <FilterSelect
-              label="Rating"
-              value={ratingFilter === null ? 'All ratings' : `${ratingFilter} Stars`}
-              onPress={() => setActiveFilterMenu('rating')}
+          </View>
+
+          <View className="mb-4 flex-row flex-wrap gap-2">
+            <AdminFilterSelect
+              title="Review status"
+              value={statusFilter}
+              options={(['All', 'Pending', 'Published', 'Flagged'] as StatusFilter[]).map(status => ({
+                label: status,
+                value: status,
+              }))}
+              onSelect={value => setStatusFilter(value as StatusFilter)}
+            />
+            <AdminFilterSelect
+              title="Review rating"
+              value={ratingFilter === null ? '' : String(ratingFilter)}
+              options={[
+                { label: 'All ratings', value: '' },
+                ...[5, 4, 3, 2, 1].map(rating => ({
+                  label: `${rating} Stars`,
+                  value: String(rating),
+                })),
+              ]}
+              onSelect={value => setRatingFilter(value === '' ? null : Number(value) as RatingFilter)}
             />
           </View>
 
@@ -601,79 +609,6 @@ function AllReview({ onBack }: Props) {
         </View>
       </View> : null}
 
-      <Modal
-        visible={activeFilterMenu !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setActiveFilterMenu(null)}
-      >
-        <Pressable
-          className="flex-1 justify-end bg-black/50"
-          onPress={() => setActiveFilterMenu(null)}
-          accessibilityRole="button"
-          accessibilityLabel="Close filter options"
-        >
-          <View
-            className="rounded-t-3xl bg-white px-5 pt-5"
-            style={{ paddingBottom: Math.max(insets.bottom, 16) }}
-          >
-            <Text className="mb-3 text-lg font-extrabold text-slate-900">
-              {activeFilterMenu === 'status' ? 'Review status' : 'Review rating'}
-            </Text>
-            {activeFilterMenu === 'status'
-              ? statusOptions.map(status => (
-                  <Pressable
-                    key={status}
-                    onPress={() => {
-                      setStatusFilter(status);
-                      setActiveFilterMenu(null);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: statusFilter === status }}
-                    className={`mb-2 rounded-xl px-4 py-3 ${
-                      statusFilter === status ? 'bg-emerald-50' : 'bg-slate-50'
-                    }`}
-                  >
-                    <Text
-                      className={`text-sm font-semibold ${
-                        statusFilter === status ? 'text-primary' : 'text-slate-700'
-                      }`}
-                    >
-                      {status}
-                    </Text>
-                  </Pressable>
-                ))
-              : [
-                  { label: 'All ratings', value: null },
-                  ...[5, 4, 3, 2, 1].map(rating => ({
-                    label: `${rating} Stars`,
-                    value: rating as Exclude<RatingFilter, null>,
-                  })),
-                ].map(option => (
-                  <Pressable
-                    key={option.label}
-                    onPress={() => {
-                      setRatingFilter(option.value);
-                      setActiveFilterMenu(null);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: ratingFilter === option.value }}
-                    className={`mb-2 rounded-xl px-4 py-3 ${
-                      ratingFilter === option.value ? 'bg-emerald-50' : 'bg-slate-50'
-                    }`}
-                  >
-                    <Text
-                      className={`text-sm font-semibold ${
-                        ratingFilter === option.value ? 'text-primary' : 'text-slate-700'
-                      }`}
-                    >
-                      {option.label}
-                    </Text>
-                  </Pressable>
-                ))}
-          </View>
-        </Pressable>
-      </Modal>
     </View>
   );
 }
@@ -833,37 +768,6 @@ function ReviewCard({
         </Pressable>
       </View>
     </View>
-  );
-}
-
-function FilterSelect({
-  label,
-  value,
-  onPress,
-}: {
-  label: string;
-  value: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}`}
-      className="min-w-0 flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-3"
-    >
-      <View className="min-w-0 flex-1">
-        <Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-          {label}
-        </Text>
-        <Text className="mt-0.5 text-sm font-bold text-slate-800" numberOfLines={1}>
-          {value}
-        </Text>
-      </View>
-      <Text className="ml-2 text-xs font-bold text-slate-500">
-        ▼
-      </Text>
-    </Pressable>
   );
 }
 

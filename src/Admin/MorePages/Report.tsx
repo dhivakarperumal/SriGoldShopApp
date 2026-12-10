@@ -8,7 +8,6 @@ import {
   Share,
   StatusBar,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -19,6 +18,7 @@ import FileShare from 'react-native-share';
 import { Alert } from '../../Components/AppAlert';
 import api from '../../api';
 import AdminStatCard from '../Components/AdminStatCard';
+import AdminSearchInput from '../Components/AdminSearchInput';
 import AdminSkeleton from '../Components/AdminSkeleton';
 import { printHtmlDocument } from '../Screens/nativePrint';
 import { bytesToBase64, createXlsxBytes } from '../../utils/xlsxWorkbook';
@@ -843,29 +843,28 @@ function Report({ onBack, onOpenLoanDetails }: Props) {
           <Ionicons name="chevron-forward" size={20} color="#064A36" />
         </Pressable>
 
-        <View className="flex-row items-center rounded-full border border-[#E8D39D] bg-[#FFFDF7] px-4 py-2 shadow-md">
-          <Ionicons name="search-outline" size={21} color="#064A36" />
-          <TextInput
-            value={filters.search}
-            onChangeText={value => updateFilter('search', value)}
-            placeholder={activeTab === 'dealers' ? 'Dealer, contact, phone or code' : 'Customer, mobile, loan or bill ID'}
-            placeholderTextColor="#718096"
-            className="h-11 min-w-0 flex-1 px-3 text-sm text-slate-800"
-            accessibilityLabel="Search report"
-          />
-          <View className="mx-1 h-8 w-px bg-[#E8D39D]" />
+        <AdminSearchInput
+          value={filters.search}
+          onChangeText={value => updateFilter('search', value)}
+          placeholder={activeTab === 'dealers' ? 'Dealer, contact, phone or code' : 'Customer, mobile, loan or bill ID'}
+          accessibilityLabel="Search report"
+        />
+        <View className="flex-row gap-2">
           <Pressable
             onPress={openFilters}
-            className="relative h-10 w-10 items-center justify-center rounded-full bg-[#F6F0DF]"
+            className="min-h-12 flex-1 flex-row items-center justify-between rounded-xl border border-border bg-surface px-3"
             accessibilityRole="button"
             accessibilityLabel="Open report filters"
           >
-            <Ionicons name="funnel-outline" size={20} color="#064A36" />
-            {activeFilterCount ? (
-              <View className="absolute -right-0.5 -top-0.5 h-4 min-w-4 items-center justify-center rounded-full bg-[#D6B95E] px-1">
-                <Text className="text-[9px] font-extrabold text-[#064A36]">{activeFilterCount}</Text>
-              </View>
-            ) : null}
+            <Text className="text-xs font-semibold text-slate-800">Filter reports</Text>
+            <View className="flex-row items-center gap-2">
+              {activeFilterCount ? (
+                <View className="h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1">
+                  <Text className="text-[9px] font-extrabold text-[#064A36]">{activeFilterCount}</Text>
+                </View>
+              ) : null}
+              <Ionicons name="funnel-outline" size={17} color="#64748B" />
+            </View>
           </Pressable>
         </View>
         {hasFilters ? (

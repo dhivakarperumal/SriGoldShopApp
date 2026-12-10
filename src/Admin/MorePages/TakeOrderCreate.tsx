@@ -13,6 +13,7 @@ import { Alert } from '../../Components/AppAlert';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminSearchInput from '../Components/AdminSearchInput';
 import type { TakeOrder } from './TakeOrders';
 
 type RecordValue = Record<string, unknown>;
@@ -726,12 +727,10 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
         {step === 'products' ? (
           <>
             <View className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
-              <TextInput
+              <AdminSearchInput
                 value={search}
                 onChangeText={setSearch}
                 placeholder="Search name, ID, category or metal"
-                placeholderTextColor="#94A3B8"
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-800"
                 accessibilityLabel="Search products"
               />
               <Text className="mt-2 text-[10px] text-slate-500">
@@ -1075,14 +1074,14 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
                 <Text className="text-xl text-slate-500">×</Text>
               </Pressable>
             </View>
-            <TextInput
-              value={customerSearch}
-              onChangeText={setCustomerSearch}
-              placeholder="Search name or phone"
-              placeholderTextColor="#94A3B8"
-              className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-800"
-              accessibilityLabel="Search saved customers"
-            />
+            <View className="mb-3">
+              <AdminSearchInput
+                value={customerSearch}
+                onChangeText={setCustomerSearch}
+                placeholder="Search name or phone"
+                accessibilityLabel="Search saved customers"
+              />
+            </View>
             <ScrollView keyboardShouldPersistTaps="handled">
               <Pressable onPress={() => selectCustomer()} className="mb-2 rounded-xl border border-slate-200 p-3">
                 <Text className="text-xs font-bold text-slate-700">Manual entry</Text>
@@ -1133,14 +1132,14 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
                 <Text className="text-lg font-bold text-slate-500">×</Text>
               </Pressable>
             </View>
-            <TextInput
-              value={stateSearch}
-              onChangeText={setStateSearch}
-              placeholder="Search states and UTs"
-              placeholderTextColor="#94A3B8"
-              className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-800"
-              accessibilityLabel="Search states"
-            />
+            <View className="mb-3">
+              <AdminSearchInput
+                value={stateSearch}
+                onChangeText={setStateSearch}
+                placeholder="Search states and UTs"
+                accessibilityLabel="Search states"
+              />
+            </View>
             <ScrollView keyboardShouldPersistTaps="handled">
               {filteredStates.map(state => {
                 const selected = customer.state === state;

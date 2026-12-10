@@ -22,6 +22,8 @@ import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminStatCard from '../Components/AdminStatCard';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminSearchInput from '../Components/AdminSearchInput';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
 
 type Props = {
   onBack: () => void;
@@ -239,40 +241,23 @@ function StockDetails({ onBack }: Props) {
             </View>
           )}
 
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search product, SKU or category"
-            placeholderTextColor="#94A3B8"
-            accessibilityLabel="Search stock"
-            className="mb-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800"
-          />
+          <View className="mb-3">
+            <AdminSearchInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search product, SKU or category"
+              accessibilityLabel="Search stock"
+            />
+          </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
-            <View className="flex-row gap-2">
-              {STOCK_FILTERS.map(filter => (
-                <Pressable
-                  key={filter}
-                  onPress={() => setStatusFilter(filter)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: statusFilter === filter }}
-                  className={`rounded-full border px-3 py-2 ${
-                    statusFilter === filter
-                      ? 'border-primary bg-primary'
-                      : 'border-slate-200 bg-white'
-                  }`}
-                >
-                  <Text
-                    className={`text-xs font-bold ${
-                      statusFilter === filter ? 'text-white' : 'text-slate-600'
-                    }`}
-                  >
-                    {filter}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </ScrollView>
+          <View className="mb-4 flex-row gap-2">
+            <AdminFilterSelect
+              title="Stock"
+              value={statusFilter}
+              options={STOCK_FILTERS.map(filter => ({ label: filter, value: filter }))}
+              onSelect={value => setStatusFilter(value as StockFilter)}
+            />
+          </View>
 
           {isLoading ? (
             <View className="gap-3">
