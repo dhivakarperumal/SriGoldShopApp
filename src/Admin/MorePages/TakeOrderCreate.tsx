@@ -842,7 +842,21 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
               <View className="mt-3 gap-3">
                 {pricedCart.map(item => (
                   <View key={item.id} className="rounded-xl border border-white/10 bg-white/10 p-3">
-                    <View className="flex-row items-start justify-between gap-2">
+                    <View className="flex-row items-start gap-3">
+                      <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-lg bg-white/10">
+                        {item.image ? (
+                          <Image
+                            source={{ uri: item.image }}
+                            className="h-full w-full"
+                            resizeMode="cover"
+                            accessibilityLabel={`${item.name} product image`}
+                          />
+                        ) : (
+                          <Text className="text-xl font-black text-emerald-100">
+                            {(item.name || 'P').slice(0, 1)}
+                          </Text>
+                        )}
+                      </View>
                       <View className="flex-1">
                         <Text className="text-xs font-bold text-white">{item.name}</Text>
                         <Text className="mt-1 text-[10px] text-emerald-100">

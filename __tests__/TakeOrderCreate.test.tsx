@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { ScrollView, Text } from 'react-native';
+import { Image, ScrollView, Text } from 'react-native';
 import api from '../src/api';
 import TakeOrderCreate from '../src/Admin/MorePages/TakeOrderCreate';
 
@@ -18,7 +18,7 @@ jest.mock('../src/Components/AppAlert', () => ({
 }));
 
 jest.mock('../src/utils/productImage', () => ({
-  getProductImageUrl: jest.fn(() => ''),
+  getProductImageUrl: jest.fn((product: { image_url?: string }) => product.image_url || ''),
 }));
 
 const products = [
@@ -28,6 +28,7 @@ const products = [
     product_code: 'GL-001',
     status: 'Active',
     final_selling_price: 5000,
+    image_url: 'https://example.test/gold-necklace.png',
   },
   {
     id: 2,
@@ -128,6 +129,13 @@ test('orders customer details before summary and keeps navigation fixed', async 
     expect(
       renderer.root.findAllByType(Text).some(
         node => node.props.children === 'Order Summary',
+      ),
+    ).toBe(true);
+    expect(
+      renderer.root.findAllByType(Image).some(
+        node =>
+          node.props.accessibilityLabel === 'Gold Necklace product image' &&
+          node.props.source?.uri === 'https://example.test/gold-necklace.png',
       ),
     ).toBe(true);
   } finally {
