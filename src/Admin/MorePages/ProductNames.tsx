@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 
 type Props = {
   onBack: () => void;
@@ -317,11 +318,30 @@ function ProductNames({ onBack }: Props) {
        
 
         {isLoading ? (
-          <View className="items-center rounded-2xl border border-slate-200 bg-white p-8">
-            <ActivityIndicator color="#00695C" />
-            <Text className="mt-3 text-sm text-slate-500">
-              Loading product names...
-            </Text>
+          <View>
+            {[0, 1, 2, 3].map(index => (
+              <View
+                key={index}
+                className="mb-4 overflow-hidden rounded-2xl border border-[#E9DFC8] bg-white shadow-sm"
+              >
+                <View className="h-1 bg-[#F0DFAE]" />
+                <View className="p-4">
+                  <View className="flex-row items-center gap-3">
+                    <AdminSkeleton className="h-12 w-12 rounded-xl" />
+                    <View className="flex-1 gap-2">
+                      <AdminSkeleton className="h-3 w-16 rounded" />
+                      <AdminSkeleton className="h-4 w-2/3 rounded" />
+                      <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    </View>
+                    <AdminSkeleton className="h-6 w-16 rounded-full" />
+                  </View>
+                  <View className="mt-4 flex-row justify-end gap-2">
+                    <AdminSkeleton className="h-9 w-20 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-20 rounded-lg" />
+                  </View>
+                </View>
+              </View>
+            ))}
           </View>
         ) : productNames.length === 0 ? (
           <View className="items-center rounded-2xl border border-dashed border-slate-300 bg-white p-8">

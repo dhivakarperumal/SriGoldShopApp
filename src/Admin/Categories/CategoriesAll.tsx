@@ -6,7 +6,6 @@ import {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Image,
   Pressable,
@@ -21,6 +20,7 @@ import { Alert } from '../../Components/AppAlert';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
+import AdminSkeleton from '../Components/AdminSkeleton';
 
 export type Category = {
   catId: string;
@@ -222,9 +222,27 @@ function CategoriesAll({ onBack, onAddCategory, onEditCategory }: CategoriesAllP
         ) : null}
 
         {isLoading ? (
-          <View className="items-center rounded-2xl border border-border bg-surface py-12">
-            <ActivityIndicator color="#004D40" />
-            <Text className="mt-3 text-xs text-slate-500">Loading categories…</Text>
+          <View className="gap-3">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="flex-row rounded-2xl border border-border bg-surface p-4"
+              >
+                <AdminSkeleton className="mr-3 h-16 w-16 rounded-xl" />
+                <View className="flex-1 gap-2">
+                  <View className="flex-row items-start justify-between gap-2">
+                    <AdminSkeleton className="h-4 w-2/3 rounded" />
+                    <AdminSkeleton className="h-6 w-16 rounded-md" />
+                  </View>
+                  <AdminSkeleton className="h-3 w-1/3 rounded" />
+                  <AdminSkeleton className="mt-2 h-3 w-3/4 rounded" />
+                  <View className="mt-1 flex-row justify-end gap-2">
+                    <AdminSkeleton className="h-9 w-9 rounded-xl" />
+                    <AdminSkeleton className="h-9 w-9 rounded-xl" />
+                  </View>
+                </View>
+              </View>
+            ))}
           </View>
         ) : filteredCategories.length ? (
           <View className="gap-3">

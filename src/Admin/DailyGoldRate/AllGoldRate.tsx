@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Pressable,
   RefreshControl,
@@ -12,6 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 
 export type GoldRate = {
   metal_type: string;
@@ -241,9 +241,29 @@ function AllGoldRate({ onBack, onAddRate, onEditRate }: Props) {
           </View>
 
           {isLoading ? (
-            <View className="items-center py-12">
-              <ActivityIndicator size="large" color="#004D40" />
-              <Text className="mt-3 text-sm text-slate-500">Loading today’s rates…</Text>
+            <View className="gap-3">
+              {[0, 1, 2, 3].map(index => (
+                <View
+                  key={index}
+                  className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-xs"
+                >
+                  <View className="border-b border-slate-100 bg-slate-50 px-4 py-3">
+                    <AdminSkeleton className="h-4 w-1/3 rounded" />
+                  </View>
+                  {[0, 1].map(row => (
+                    <View
+                      key={row}
+                      className="flex-row items-center justify-between border-t border-slate-100 px-4 py-3"
+                    >
+                      <View className="gap-2">
+                        <AdminSkeleton className="h-3 w-16 rounded" />
+                        <AdminSkeleton className="h-3 w-12 rounded" />
+                      </View>
+                      <AdminSkeleton className="h-5 w-28 rounded" />
+                    </View>
+                  ))}
+                </View>
+              ))}
             </View>
           ) : loadError ? (
             <View className="items-center rounded-2xl border border-red-200 bg-red-50 px-5 py-7">

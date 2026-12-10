@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -20,6 +19,7 @@ import FileShare from 'react-native-share';
 import { Alert } from '../../Components/AppAlert';
 import api from '../../api';
 import AdminStatCard from '../Components/AdminStatCard';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import { printHtmlDocument } from '../Screens/nativePrint';
 import { bytesToBase64, createXlsxBytes } from '../../utils/xlsxWorkbook';
 
@@ -896,9 +896,59 @@ function Report({ onBack, onOpenLoanDetails }: Props) {
         ) : null}
 
         {loading && !report ? (
-          <View className="items-center rounded-2xl border border-slate-200 bg-white py-12">
-            <ActivityIndicator size="large" color="#004D40" />
-            <Text className="mt-3 text-sm text-slate-500">Loading {config.title.toLowerCase()}…</Text>
+          <View className="gap-4">
+            <View className="gap-2">
+              <AdminSkeleton className="h-5 w-1/3 rounded" />
+              <AdminSkeleton className="h-3 w-2/3 rounded" />
+            </View>
+            <View className="flex-row flex-wrap justify-between">
+              {config.metrics.map(metric => (
+                <AdminSkeleton
+                  key={metric.key}
+                  className="mb-3 h-[108px] w-[48.5%] rounded-[18px]"
+                />
+              ))}
+            </View>
+            <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <View className="flex-row items-center gap-3 border-b border-slate-100 pb-3">
+                <AdminSkeleton className="h-11 w-11 rounded-xl" />
+                <View className="flex-1 gap-2">
+                  <AdminSkeleton className="h-4 w-1/2 rounded" />
+                  <AdminSkeleton className="h-3 w-2/3 rounded" />
+                </View>
+              </View>
+              {[0, 1, 2, 3].map(index => (
+                <View key={index} className="flex-row items-center gap-3 py-2">
+                  <AdminSkeleton className="h-10 w-10 rounded-xl" />
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    <AdminSkeleton className="h-4 w-2/3 rounded" />
+                    <AdminSkeleton className="h-2 w-full rounded-full" />
+                  </View>
+                </View>
+              ))}
+            </View>
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+              >
+                <View className="flex-row items-start justify-between gap-3">
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-4 w-1/2 rounded" />
+                    <AdminSkeleton className="h-3 w-2/3 rounded" />
+                  </View>
+                  <AdminSkeleton className="h-5 w-24 rounded-full" />
+                </View>
+                <View className="flex-row justify-between border-t border-slate-100 pt-3">
+                  <View className="gap-2">
+                    <AdminSkeleton className="h-3 w-20 rounded" />
+                    <AdminSkeleton className="h-4 w-28 rounded" />
+                  </View>
+                  <AdminSkeleton className="h-4 w-24 rounded" />
+                </View>
+              </View>
+            ))}
           </View>
         ) : report ? (
           <>
@@ -976,11 +1026,25 @@ function Report({ onBack, onOpenLoanDetails }: Props) {
                     {pagination?.total ?? 0} matching records
                   </Text>
                 </View>
-                {loading ? <ActivityIndicator size="small" color="#047857" /> : null}
+                {loading ? <AdminSkeleton className="h-4 w-4 rounded-full" /> : null}
               </View>
 
               {loading ? (
-                <ActivityIndicator className="py-8" size="large" color="#004D40" />
+                <View className="gap-3">
+                  {[0, 1, 2].map(index => (
+                    <View
+                      key={index}
+                      className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+                    >
+                      <AdminSkeleton className="h-4 w-1/2 rounded" />
+                      <AdminSkeleton className="h-3 w-2/3 rounded" />
+                      <View className="flex-row justify-between border-t border-slate-100 pt-3">
+                        <AdminSkeleton className="h-3 w-1/3 rounded" />
+                        <AdminSkeleton className="h-4 w-20 rounded" />
+                      </View>
+                    </View>
+                  ))}
+                </View>
               ) : report.rows.length ? (
                 <View className="gap-3">
                   {report.rows.map((row, rowIndex) => {

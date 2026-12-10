@@ -6,7 +6,6 @@ import {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Image,
   Pressable,
@@ -24,6 +23,7 @@ import {
 } from 'react-native-image-picker';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import AddMetaltype, {
   type MetalFormData,
   type MetalImageSelection,
@@ -411,9 +411,38 @@ function MetalType({ onBack }: { onBack: () => void }) {
         ) : null}
 
         {isLoading ? (
-          <View className="items-center rounded-2xl border border-border bg-surface py-12">
-            <ActivityIndicator color="#004D40" />
-            <Text className="mt-3 text-xs text-slate-500">Loading metal types…</Text>
+          <View className="gap-3">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="rounded-2xl border border-border bg-surface p-4"
+              >
+                <View className="flex-row items-start justify-between gap-3">
+                  <View className="flex-row flex-1 items-center">
+                    <AdminSkeleton className="mr-3 h-12 w-12 rounded-xl" />
+                    <View className="flex-1 gap-2">
+                      <AdminSkeleton className="h-4 w-2/3 rounded" />
+                      <AdminSkeleton className="h-3 w-1/3 rounded" />
+                    </View>
+                  </View>
+                  <AdminSkeleton className="h-6 w-16 rounded-md" />
+                </View>
+                <View className="mt-4 gap-3 border-t border-slate-100 pt-3">
+                  <AdminSkeleton className="h-3 w-16 rounded" />
+                  <View className="flex-row gap-2">
+                    <AdminSkeleton className="h-7 w-14 rounded-lg" />
+                    <AdminSkeleton className="h-7 w-14 rounded-lg" />
+                    <AdminSkeleton className="h-7 w-14 rounded-lg" />
+                  </View>
+                  <AdminSkeleton className="h-3 w-24 rounded" />
+                  <AdminSkeleton className="h-4 w-full rounded" />
+                </View>
+                <View className="mt-4 flex-row justify-end gap-2 border-t border-slate-100 pt-3">
+                  <AdminSkeleton className="h-8 w-16 rounded-lg" />
+                  <AdminSkeleton className="h-8 w-16 rounded-lg" />
+                </View>
+              </View>
+            ))}
           </View>
         ) : filteredMetals.length ? (
           <View className="gap-3">
