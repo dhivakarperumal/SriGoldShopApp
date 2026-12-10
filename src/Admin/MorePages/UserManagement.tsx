@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import api from '../../api';
-import AdminStatCard from '../Components/AdminStatCard';
 
 type SourceKey = 'users' | 'loans' | 'orders' | 'bills';
 type FilterKey = 'all' | SourceKey;
@@ -79,6 +78,14 @@ const EMPTY_LISTS: Record<SourceKey, CustomerRecord[]> = {
   bills: [],
 };
 const PAGE_SIZE = 8;
+const STAT_TONES = {
+  green: { backgroundColor: '#063D32', borderColor: '#C9A84C', accentColor: '#F6D878' },
+  blue: { backgroundColor: '#0A3768', borderColor: '#C9A84C', accentColor: '#F6D878' },
+  purple: { backgroundColor: '#4B164E', borderColor: '#C9A84C', accentColor: '#F6D878' },
+  teal: { backgroundColor: '#123E57', borderColor: '#C9A84C', accentColor: '#F6D878' },
+  wine: { backgroundColor: '#571E38', borderColor: '#C9A84C', accentColor: '#F6D878' },
+} as const;
+type StatTone = keyof typeof STAT_TONES;
 
 function getRecords(data: unknown, label: string): Record<string, unknown>[] {
   let records: unknown[] | null = Array.isArray(data) ? data : null;
@@ -494,21 +501,36 @@ function UserManagement({ onBack }: { onBack: () => void }) {
             </View>
 
             <View className="flex-row flex-wrap justify-between">
-              <Pressable className="w-[48.5%]" onPress={() => setActiveSource('all')}>
-                <AdminStatCard label="All Customers" value={customers.length} icon="users" tone="green" />
-              </Pressable>
-              <Pressable className="w-[48.5%]" onPress={() => setActiveSource('users')}>
-                <AdminStatCard label="Registered Users" value={customerCount('users')} icon="users" tone="blue" />
-              </Pressable>
-              <Pressable className="w-[48.5%]" onPress={() => setActiveSource('loans')}>
-                <AdminStatCard label="Loan Customers" value={customerCount('loans')} icon="loan" tone="purple" />
-              </Pressable>
-              <Pressable className="w-[48.5%]" onPress={() => setActiveSource('orders')}>
-                <AdminStatCard label="Take Order Customers" value={customerCount('orders')} icon="list" tone="teal" />
-              </Pressable>
-              <Pressable className="w-[48.5%]" onPress={() => setActiveSource('bills')}>
-                <AdminStatCard label="Billing Customers" value={customerCount('bills')} icon="fund" tone="wine" />
-              </Pressable>
+              <DirectoryStatCard
+                label="All Customers"
+                value={customers.length}
+                tone="green"
+                onPress={() => setActiveSource('all')}
+              />
+              <DirectoryStatCard
+                label="Registered Users"
+                value={customerCount('users')}
+                tone="blue"
+                onPress={() => setActiveSource('users')}
+              />
+              <DirectoryStatCard
+                label="Loan Customers"
+                value={customerCount('loans')}
+                tone="purple"
+                onPress={() => setActiveSource('loans')}
+              />
+              <DirectoryStatCard
+                label="Take Order Customers"
+                value={customerCount('orders')}
+                tone="teal"
+                onPress={() => setActiveSource('orders')}
+              />
+              <DirectoryStatCard
+                label="Billing Customers"
+                value={customerCount('bills')}
+                tone="wine"
+                onPress={() => setActiveSource('bills')}
+              />
             </View>
 
             <View className="gap-3 rounded-2xl border border-slate-200 bg-surface p-4">
@@ -719,6 +741,42 @@ function DateButton({ label, value, onPress }: { label: string; value: string; o
   );
 }
 
+function DirectoryStatCard({
+  label,
+  value,
+  tone,
+  onPress,
+}: {
+  label: string;
+  value: string | number;
+  tone: StatTone;
+  onPress?: () => void;
+}) {
+  const colors = STAT_TONES[tone];
+  return (
+    <Pressable
+      className="mb-2.5 w-[48.5%] overflow-hidden rounded-2xl border px-3.5 py-3 active:opacity-80"
+      style={{ backgroundColor: colors.backgroundColor, borderColor: colors.borderColor }}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      <Text className="text-xs font-bold leading-4 text-white/85" numberOfLines={2}>
+        {label}
+      </Text>
+      <Text
+        className="mt-1 text-2xl font-extrabold text-white"
+        adjustsFontSizeToFit
+        numberOfLines={1}
+      >
+        {typeof value === 'number' ? value.toLocaleString('en-IN') : value}
+      </Text>
+      <View className="absolute bottom-0 left-0 h-1 w-full" style={{ backgroundColor: colors.accentColor }} />
+    </Pressable>
+  );
+}
+
 function CustomerCard({
   customer,
   index,
@@ -805,11 +863,10 @@ function CustomerDetails({
       </View>
 
       <View className="flex-row flex-wrap justify-between">
-        <AdminStatCard label="Data Sources" value={visibleSources.length} icon="users" tone="green" />
-        <AdminStatCard
+        <DirectoryStatCard label="Data Sources" value={visibleSources.length} tone="green" />
+        <DirectoryStatCard
           label="Customer Records"
           value={visibleSources.reduce((sum, source) => sum + (customer.sources[source]?.records.length || 0), 0)}
-          icon="list"
           tone="blue"
         />
       </View>
@@ -864,9 +921,9 @@ function CustomerDetails({
         <View className="gap-3">
           {records.some(record => record.totalAmount !== undefined) ? (
             <View className="flex-row flex-wrap justify-between">
-              <AdminStatCard label="Total Amount" value={formatCurrency(totalAmount)} icon="fund" tone="green" />
-              <AdminStatCard label="Total Paid" value={formatCurrency(paidAmount)} icon="check" tone="blue" />
-              <AdminStatCard label="Balance Due" value={formatCurrency(balanceDue)} icon="clock" tone="wine" />
+                <DirectoryStatCard label="Total Amount" value={formatCurrency(totalAmount)} tone="green" />
+                <DirectoryStatCard label="Total Paid" value={formatCurrency(paidAmount)} tone="blue" />
+                <DirectoryStatCard label="Balance Due" value={formatCurrency(balanceDue)} tone="wine" />
             </View>
           ) : null}
           {records.map((record, index) => (
