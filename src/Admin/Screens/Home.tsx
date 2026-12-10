@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
-  ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
@@ -14,6 +13,7 @@ import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import ProductCard from '../../Components/ProductCard';
 import { getProductImageUrl } from '../../utils/productImage';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import type { AuthenticatedUser } from '../Auth/Login';
 import type { AdminRoute } from '../Navigations/TopHeader';
 import { getDashboardDateFilterParams } from './dashboardDateFilters';
@@ -182,6 +182,9 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
 });
+
+const DARK_SKELETON_STYLE = { backgroundColor: 'rgba(255,255,255,0.2)' };
+const DARK_SKELETON_SURFACE_STYLE = { backgroundColor: 'rgba(255,255,255,0.12)' };
 
 const FILTERS = [
   { label: 'All time', value: 'all' },
@@ -462,9 +465,6 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
           <Text className="text-lg font-bold text-slate-900">Overview</Text>
           <Text className="mt-0.5 text-xs text-muted">Track your key numbers</Text>
         </View>
-        {isLoading ? (
-          <ActivityIndicator color="#004D40" accessibilityLabel="Loading dashboard" />
-        ) : null}
       </View>
 
       
@@ -493,6 +493,38 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
 
       <View className="mb-6 flex-row flex-wrap justify-between">
         {STAT_CARDS.map(card => {
+          if (isLoading && !dashboard) {
+            return (
+              <View
+                key={card.id}
+                className="mb-3 min-h-[108px] w-[48.5%] overflow-hidden rounded-[18px] border-2 px-2.5 pb-2 pt-2 shadow-lg"
+                style={{
+                  backgroundColor: card.backgroundColor,
+                  borderColor: card.color,
+                }}
+              >
+                <View className="min-h-10 flex-row items-center">
+                  <AdminSkeleton
+                    className="mr-1.5 h-6 w-1 rounded-full"
+                    style={DARK_SKELETON_STYLE}
+                  />
+                  <AdminSkeleton
+                    className="h-3 w-2/3 rounded"
+                    style={DARK_SKELETON_STYLE}
+                  />
+                  <View className="flex-1" />
+                  <AdminSkeleton
+                    className="h-8 w-8 rounded-lg"
+                    style={DARK_SKELETON_STYLE}
+                  />
+                </View>
+                <AdminSkeleton
+                  className="mt-2 h-7 w-1/2 rounded"
+                  style={DARK_SKELETON_STYLE}
+                />
+              </View>
+            );
+          }
           const stat = statsById.get(card.id);
           const value =
             stat?.value === undefined || stat.value === null
@@ -642,10 +674,22 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
           </Pressable>
         </View>
 
-        {isLoadingGoldRates ? (
-          <View className="mt-4 flex-row items-center justify-center rounded-2xl border border-white/10 bg-white/5 py-6">
-            <ActivityIndicator size="small" color="#F5C45E" />
-            <Text className="ml-2 text-xs font-semibold text-emerald-100">Loading today’s rates…</Text>
+        {isLoadingGoldRates && !goldRateSet ? (
+          <View className="mt-4 gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+            <AdminSkeleton
+              className="h-3 w-1/3 rounded"
+              style={DARK_SKELETON_STYLE}
+            />
+            <View className="flex-row gap-2">
+              <AdminSkeleton
+                className="h-14 flex-1 rounded-xl"
+                style={DARK_SKELETON_SURFACE_STYLE}
+              />
+              <AdminSkeleton
+                className="h-14 flex-1 rounded-xl"
+                style={DARK_SKELETON_SURFACE_STYLE}
+              />
+            </View>
           </View>
         ) : goldRateError ? (
           <Pressable
@@ -821,11 +865,30 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
             })}
           </View>
         ) : (
-          <View className="mt-4 items-center rounded-2xl border border-white/10 bg-white/5 py-5">
-            <Text className="text-xs font-semibold text-emerald-100">
-              {isLoadingGoldRates ? 'Loading rates…' : 'No rates have been configured yet.'}
-            </Text>
-          </View>
+          isLoadingGoldRates ? (
+            <View className="mt-4 gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+              <AdminSkeleton
+                className="h-3 w-1/3 rounded"
+                style={DARK_SKELETON_STYLE}
+              />
+              <View className="flex-row gap-2">
+                <AdminSkeleton
+                  className="h-14 flex-1 rounded-xl"
+                  style={DARK_SKELETON_SURFACE_STYLE}
+                />
+                <AdminSkeleton
+                  className="h-14 flex-1 rounded-xl"
+                  style={DARK_SKELETON_SURFACE_STYLE}
+                />
+              </View>
+            </View>
+          ) : (
+            <View className="mt-4 items-center rounded-2xl border border-white/10 bg-white/5 py-5">
+              <Text className="text-xs font-semibold text-emerald-100">
+                No rates have been configured yet.
+              </Text>
+            </View>
+          )
         )}
       </View>
 
@@ -858,23 +921,31 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
       <View className="mb-5 rounded-2xl border border-slate-100 bg-surface p-4 shadow-sm">
         <SectionHeading
           title="Loan status"
-          subtitle={`${getNumber(dashboard?.totalLoansCount)} total loans`}
+          subtitle={
+            isLoading && !dashboard
+              ? 'Loading loan status'
+              : `${getNumber(dashboard?.totalLoansCount)} total loans`
+          }
         />
         <View className="mt-4">
-          <View className="mb-3 h-2.5 flex-row overflow-hidden rounded-full bg-slate-100">
-            {LOAN_STATUSES.map(status => {
-              const count = getNumber(loanStatusCounts[status.label]);
-              const width = totalStatusCount
-                ? `${(count / totalStatusCount) * 100}%`
-                : '0%';
-              return (
-                <View
-                  key={status.label}
-                  style={{ width, backgroundColor: status.color }}
-                />
-              );
-            })}
-          </View>
+          {isLoading && !dashboard ? (
+            <AdminSkeleton className="mb-3 h-2.5 w-full rounded-full" />
+          ) : (
+            <View className="mb-3 h-2.5 flex-row overflow-hidden rounded-full bg-slate-100">
+              {LOAN_STATUSES.map(status => {
+                const count = getNumber(loanStatusCounts[status.label]);
+                const width = totalStatusCount
+                  ? `${(count / totalStatusCount) * 100}%`
+                  : '0%';
+                return (
+                  <View
+                    key={status.label}
+                    style={{ width, backgroundColor: status.color }}
+                  />
+                );
+              })}
+            </View>
+          )}
           <View className="flex-row flex-wrap">
             {LOAN_STATUSES.map(status => (
               <View key={status.label} className="mb-2 w-1/2 flex-row items-center">
@@ -883,36 +954,53 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
                   style={{ backgroundColor: status.color }}
                 />
                 <Text className="flex-1 text-xs text-slate-600">{status.label}</Text>
-                <Text className="mr-3 text-xs font-bold text-slate-800">
-                  {getNumber(loanStatusCounts[status.label])}
-                </Text>
+                {isLoading && !dashboard ? (
+                  <AdminSkeleton className="mr-3 h-3 w-6 rounded" />
+                ) : (
+                  <Text className="mr-3 text-xs font-bold text-slate-800">
+                    {getNumber(loanStatusCounts[status.label])}
+                  </Text>
+                )}
               </View>
             ))}
           </View>
         </View>
       </View>
 
-      {revenueTrends.length > 0 ? (
+      {revenueTrends.length > 0 || (isLoading && !dashboard) ? (
         <View className="mb-5 rounded-2xl border border-slate-100 bg-surface p-4 shadow-sm">
           <SectionHeading title="Collection trend" subtitle="Recent revenue" />
-          <View className="mt-5 h-32 flex-row items-end justify-around">
-            {revenueTrends.map((item, index) => {
-              const amount = getNumber(item.revenue);
-              const height = Math.max(5, (amount / largestRevenue) * 100);
-              const label = getDisplayName(item, ['label', 'month'], `${index + 1}`);
-              return (
-                <View key={`${label}-${index}`} className="mx-1 flex-1 items-center">
-                  <View
-                    className="w-full max-w-8 rounded-t-md bg-secondary-light"
-                    style={{ height }}
-                  />
-                  <Text className="mt-2 text-[9px] text-slate-500" numberOfLines={1}>
-                    {label}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
+          {isLoading && !dashboard ? (
+            <View className="mt-5 h-32 flex-row items-end justify-around">
+              {[0, 1, 2, 3, 4, 5].map((item, index) => (
+                <AdminSkeleton
+                  key={item}
+                  className={`mx-1 w-8 rounded-t-md ${
+                    index % 3 === 0 ? 'h-12' : index % 3 === 1 ? 'h-20' : 'h-16'
+                  }`}
+                />
+              ))}
+            </View>
+          ) : (
+            <View className="mt-5 h-32 flex-row items-end justify-around">
+              {revenueTrends.map((item, index) => {
+                const amount = getNumber(item.revenue);
+                const height = Math.max(5, (amount / largestRevenue) * 100);
+                const label = getDisplayName(item, ['label', 'month'], `${index + 1}`);
+                return (
+                  <View key={`${label}-${index}`} className="mx-1 flex-1 items-center">
+                    <View
+                      className="w-full max-w-8 rounded-t-md bg-secondary-light"
+                      style={{ height }}
+                    />
+                    <Text className="mt-2 text-[9px] text-slate-500" numberOfLines={1}>
+                      {label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </View>
       ) : null}
 
@@ -958,13 +1046,28 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
               );
             })}
           </View>
+        ) : isLoading && !dashboard ? (
+          <View className="mt-2">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="flex-row items-center border-b border-slate-100 py-3 last:border-b-0"
+              >
+                <AdminSkeleton className="mr-3 h-9 w-9 rounded-full" />
+                <View className="flex-1 gap-2">
+                  <AdminSkeleton className="h-3.5 w-2/3 rounded" />
+                  <AdminSkeleton className="h-3 w-1/3 rounded" />
+                </View>
+                <View className="items-end gap-2">
+                  <AdminSkeleton className="h-3 w-20 rounded" />
+                  <AdminSkeleton className="h-3 w-14 rounded" />
+                </View>
+              </View>
+            ))}
+          </View>
         ) : (
           <EmptyState
-            message={
-              isLoading && !dashboard
-                ? 'Loading recent loans…'
-                : 'No recent loan activity to show.'
-            }
+            message="No recent loan activity to show."
           />
         )}
       </View>
@@ -1008,13 +1111,26 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
               );
             })}
           </View>
+        ) : isLoading && !dashboard ? (
+          <View className="mt-2">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="flex-row items-center gap-3 border-b border-slate-100 py-3 last:border-b-0"
+              >
+                <AdminSkeleton className="h-16 w-16 rounded-xl" />
+                <View className="flex-1 gap-2">
+                  <AdminSkeleton className="h-3.5 w-2/3 rounded" />
+                  <AdminSkeleton className="h-3 w-1/3 rounded" />
+                  <AdminSkeleton className="h-3 w-1/2 rounded" />
+                </View>
+                <AdminSkeleton className="h-3 w-14 rounded" />
+              </View>
+            ))}
+          </View>
         ) : (
           <EmptyState
-            message={
-              isLoading && !dashboard
-                ? 'Loading product data…'
-                : 'No product data to show.'
-            }
+            message="No product data to show."
           />
         )}
       </View>

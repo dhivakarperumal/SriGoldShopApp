@@ -18,6 +18,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { Alert } from '../../Components/AppAlert';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import { createImageDataUri } from '../../utils/imageData';
 import { getProductImageUrl } from '../../utils/productImage';
 import PulseFab from '../Componets/PulseFab';
@@ -495,22 +496,43 @@ function Loans({
           />
         }
       >
-        <View className="gap-1">
-          {[summaryCards.slice(0, 2), summaryCards.slice(2)].map((row, rowIndex) => (
-            <View
-              key={rowIndex}
-              className="flex-row justify-between"
-            >
-              {row.map(card => (
-                <SummaryCard
-                  key={card.label}
-                  {...card}
-                  widthClass={rowIndex === 0 ? 'w-[48.5%]' : 'w-[31.5%]'}
+        {isLoading ? (
+          <View className="gap-1">
+            <View className="flex-row justify-between">
+              {[0, 1].map(index => (
+                <AdminSkeleton
+                  key={index}
+                  className="mb-3 h-[108px] w-[48.5%] rounded-[18px]"
                 />
               ))}
             </View>
-          ))}
-        </View>
+            <View className="flex-row justify-between">
+              {[0, 1, 2].map(index => (
+                <AdminSkeleton
+                  key={index}
+                  className="mb-3 h-[108px] w-[31.5%] rounded-[18px]"
+                />
+              ))}
+            </View>
+          </View>
+        ) : (
+          <View className="gap-1">
+            {[summaryCards.slice(0, 2), summaryCards.slice(2)].map((row, rowIndex) => (
+              <View
+                key={rowIndex}
+                className="flex-row justify-between"
+              >
+                {row.map(card => (
+                  <SummaryCard
+                    key={card.label}
+                    {...card}
+                    widthClass={rowIndex === 0 ? 'w-[48.5%]' : 'w-[31.5%]'}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
 
         {!isLoading && loanCounts.overdue > 0 ? (
           <View className="gap-1 rounded-2xl border border-rose-200 bg-rose-50 p-4">
@@ -625,9 +647,46 @@ function Loans({
         ) : null}
 
         {isLoading ? (
-          <View className="items-center rounded-2xl border border-slate-200 bg-white py-12">
-            <ActivityIndicator size="large" color="#004D40" />
-            <Text className="mt-3 text-sm text-slate-500">Loading loans…</Text>
+          <View className="gap-3">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+              >
+                <View className="flex-row items-start justify-between">
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-3 w-1/3 rounded" />
+                    <AdminSkeleton className="h-5 w-1/2 rounded" />
+                  </View>
+                  <AdminSkeleton className="h-7 w-20 rounded-full" />
+                </View>
+                <View className="flex-row items-center gap-3">
+                  <AdminSkeleton className="h-10 w-10 rounded-full" />
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-4 w-2/3 rounded" />
+                    <AdminSkeleton className="h-3 w-1/2 rounded" />
+                  </View>
+                </View>
+                <View className="flex-row items-center justify-between border-t border-slate-100 pt-3">
+                  <View className="gap-2">
+                    <AdminSkeleton className="h-3 w-28 rounded" />
+                    <AdminSkeleton className="h-5 w-24 rounded" />
+                  </View>
+                  <View className="gap-2">
+                    <AdminSkeleton className="h-3 w-12 rounded" />
+                    <AdminSkeleton className="h-4 w-14 rounded" />
+                  </View>
+                </View>
+                <View className="flex-row items-center justify-between">
+                  <AdminSkeleton className="h-3 w-1/2 rounded" />
+                  <View className="flex-row gap-2">
+                    <AdminSkeleton className="h-9 w-9 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-9 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-9 rounded-lg" />
+                  </View>
+                </View>
+              </View>
+            ))}
           </View>
         ) : paginatedLoans.length ? (
           <View className="gap-3">

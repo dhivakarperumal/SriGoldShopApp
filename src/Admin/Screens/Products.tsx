@@ -7,7 +7,6 @@ import {
 } from 'react';
 import {
   Animated,
-  ActivityIndicator,
   Modal,
   Pressable,
   RefreshControl,
@@ -21,6 +20,7 @@ import { Alert } from '../../Components/AppAlert';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import SharedProductCard from '../../Components/ProductCard';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import type { AdminRoute } from '../Navigations/TopHeader';
 import AddProducts from '../AddProducts/Addproducts';
 import ProductDetails from '../AddProducts/ProductsDetails';
@@ -304,43 +304,54 @@ function Products({ onNavigate }: { onNavigate: (route: AdminRoute) => void }) {
       >
         
 
-        <View className="mb-2 flex-row flex-wrap justify-between">
-          <StatCard
-            type="total"
-            value={stats.total}
-            isSelected={statFilter === 'all' && stockFilter === ''}
-            onPress={() => {
-              setStatFilter('all');
-              if (stockFilter !== '') setStockFilter('');
-            }}
-          />
-          <StatCard
-            type="active"
-            value={stats.active}
-            isSelected={statFilter === 'active'}
-            onPress={() => {
-              setStatFilter(prev => (prev === 'active' ? 'all' : 'active'));
-            }}
-          />
-          <StatCard
-            type="inactive"
-            value={stats.inactive}
-            isSelected={statFilter === 'inactive'}
-            onPress={() => {
-              setStatFilter(prev => (prev === 'inactive' ? 'all' : 'inactive'));
-            }}
-          />
-          <StatCard
-            type="outOfStock"
-            value={stats.outOfStock}
-            isSelected={statFilter === 'out-of-stock' || stockFilter === 'out-of-stock'}
-            onPress={() => {
-              const next = statFilter === 'out-of-stock' ? 'all' : 'out-of-stock';
-              setStatFilter(next);
-              setStockFilter(next === 'out-of-stock' ? 'out-of-stock' : '');
-            }}
-          />
-        </View>
+        {isLoading && products.length === 0 ? (
+          <View className="mb-2 flex-row flex-wrap justify-between">
+            {[0, 1, 2, 3].map(index => (
+              <AdminSkeleton
+                key={index}
+                className="mb-3 h-[108px] w-[48.5%] rounded-[18px]"
+              />
+            ))}
+          </View>
+        ) : (
+          <View className="mb-2 flex-row flex-wrap justify-between">
+            <StatCard
+              type="total"
+              value={stats.total}
+              isSelected={statFilter === 'all' && stockFilter === ''}
+              onPress={() => {
+                setStatFilter('all');
+                if (stockFilter !== '') setStockFilter('');
+              }}
+            />
+            <StatCard
+              type="active"
+              value={stats.active}
+              isSelected={statFilter === 'active'}
+              onPress={() => {
+                setStatFilter(prev => (prev === 'active' ? 'all' : 'active'));
+              }}
+            />
+            <StatCard
+              type="inactive"
+              value={stats.inactive}
+              isSelected={statFilter === 'inactive'}
+              onPress={() => {
+                setStatFilter(prev => (prev === 'inactive' ? 'all' : 'inactive'));
+              }}
+            />
+            <StatCard
+              type="outOfStock"
+              value={stats.outOfStock}
+              isSelected={statFilter === 'out-of-stock' || stockFilter === 'out-of-stock'}
+              onPress={() => {
+                const next = statFilter === 'out-of-stock' ? 'all' : 'out-of-stock';
+                setStatFilter(next);
+                setStockFilter(next === 'out-of-stock' ? 'out-of-stock' : '');
+              }}
+            />
+          </View>
+        )}
 
         <View className="mb-3 flex-row items-center rounded-xl border border-border bg-surface px-3">
           <ProductIcon name="search" color="#64748B" />
@@ -414,9 +425,34 @@ function Products({ onNavigate }: { onNavigate: (route: AdminRoute) => void }) {
         ) : null}
 
         {isLoading && products.length === 0 ? (
-          <View className="items-center rounded-2xl border border-border bg-surface py-12">
-            <ActivityIndicator color="#004D40" />
-            <Text className="mt-3 text-xs text-muted">Loading products…</Text>
+          <View className="gap-3">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="overflow-hidden rounded-2xl border border-border bg-surface"
+              >
+                <View className="flex-row gap-3 p-3.5">
+                  <AdminSkeleton className="h-24 w-24 rounded-xl" />
+                  <View className="flex-1 justify-center gap-2">
+                    <AdminSkeleton className="h-4 w-3/4 rounded" />
+                    <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    <AdminSkeleton className="h-3 w-2/3 rounded" />
+                    <AdminSkeleton className="h-5 w-1/3 rounded-full" />
+                  </View>
+                </View>
+                <View className="flex-row items-center justify-between border-t border-slate-100 bg-slate-50/70 px-3.5 py-3">
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-3 w-2/3 rounded" />
+                    <AdminSkeleton className="h-3 w-1/2 rounded" />
+                  </View>
+                  <View className="flex-row gap-2">
+                    <AdminSkeleton className="h-9 w-9 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-9 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-9 rounded-lg" />
+                  </View>
+                </View>
+              </View>
+            ))}
           </View>
         ) : displayedProducts.length > 0 ? (
           <View className="gap-3">
