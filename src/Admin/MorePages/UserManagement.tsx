@@ -906,7 +906,7 @@ function CustomerCard({
 
   return (
     <Pressable
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm active:border-emerald-300"
+      className="overflow-hidden rounded-2xl border border-slate-200 bg-[#F0F7F2] shadow-sm active:border-emerald-300"
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`View details for customer ${index}, ${customer.name}`}
@@ -1095,14 +1095,14 @@ function CustomerDetails({
             <Text className="text-xs font-bold text-emerald-800">{records.length} records</Text>
           </View>
           {records.map((record, index) => (
-            <View key={`${record.key}-${index}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <View key={`${record.key}-${index}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-[#F0F7F2] shadow-sm">
               <View className="p-4">
                 <View className="flex-row items-start justify-between gap-3">
                   <View className="min-w-0 flex-1">
                     <Text className="text-sm font-extrabold text-slate-900" numberOfLines={1}>
                       {record.record}
                     </Text>
-                    <Text className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    <Text className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
                       {SOURCE_LABELS[activeSource]}
                     </Text>
                   </View>
@@ -1145,7 +1145,7 @@ function CustomerProfileCard({
   accountStatus?: string;
 }) {
   return (
-    <View className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+    <View className="overflow-hidden rounded-3xl border border-slate-200 bg-[#F0F7F2] shadow-sm">
       <View className="p-4">
         <View className="flex-row items-start">
           <View className="h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100">
@@ -1156,7 +1156,7 @@ function CustomerProfileCard({
             <Text className="text-lg font-extrabold text-slate-900" numberOfLines={2}>
               {customer.name || 'Customer'}
             </Text>
-            <Text className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            <Text className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
               Customer profile
             </Text>
           </View>
@@ -1226,7 +1226,7 @@ function CustomerSourceCard({
 
   return (
     <Pressable
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm active:border-emerald-300"
+      className="overflow-hidden rounded-2xl border border-slate-200 bg-[#F0F7F2] p-4 shadow-sm active:border-emerald-300"
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`View ${summary.records.length} ${SOURCE_LABELS[source]} records`}
@@ -1239,7 +1239,7 @@ function CustomerSourceCard({
           <Text className="text-sm font-extrabold text-slate-900" numberOfLines={1}>
             {SOURCE_LABELS[source]}
           </Text>
-          <Text className="mt-0.5 text-xs text-slate-500">
+          <Text className="mt-0.5 text-xs text-slate-600">
             {summary.records.length} {summary.records.length === 1 ? 'record' : 'records'}
           </Text>
         </View>
