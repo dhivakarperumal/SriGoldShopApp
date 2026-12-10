@@ -447,6 +447,7 @@ export default function Billing({
   const [printingBillId, setPrintingBillId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<'ALL' | 'FULL_PAYMENT' | 'EXCHANGE_GOLD'>('ALL');
+  const [showPaymentFilter, setShowPaymentFilter] = useState(false);
   const [showForm, setShowForm] = useState(true);
   const [billStep, setBillStep] = useState<1 | 2 | 3>(1);
   const [editingBill, setEditingBill] = useState<Bill | null>(null);
@@ -743,6 +744,11 @@ export default function Billing({
   const selectedSavedCustomer = savedCustomers.find(
     savedCustomer => String(savedCustomer.id) === String(customer.customer_id),
   );
+  const paymentFilterLabel = paymentFilter === 'FULL_PAYMENT'
+    ? 'Full payment'
+    : paymentFilter === 'EXCHANGE_GOLD'
+      ? 'Exchange gold'
+      : 'All payments';
 
   const filteredBills = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -2997,29 +3003,41 @@ export default function Billing({
         )}
 
         <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-          <TextInput
-            className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800"
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search invoice, customer, phone..."
-            placeholderTextColor="#94A3B8"
-            autoCapitalize="none"
-          />
-          <View className="flex-row flex-wrap gap-2">
-            {(['ALL', 'FULL_PAYMENT', 'EXCHANGE_GOLD'] as const).map(filter => (
+          <View className="flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3">
+            <Ionicons name="search-outline" size={18} color="#64748B" />
+            <TextInput
+              className="ml-2 min-h-11 flex-1 text-sm text-slate-800"
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search invoice, customer, phone..."
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="none"
+              returnKeyType="search"
+              accessibilityLabel="Search bills"
+            />
+            {search ? (
               <Pressable
-                key={filter}
-                onPress={() => setPaymentFilter(filter)}
-                className={`rounded-full border px-3 py-2 ${
-                  paymentFilter === filter ? 'border-primary bg-primary' : 'border-slate-200 bg-white'
-                }`}
+                onPress={() => setSearch('')}
+                className="ml-2 h-7 w-7 items-center justify-center rounded-full bg-slate-200"
+                accessibilityRole="button"
+                accessibilityLabel="Clear bill search"
               >
-                <Text className={`text-xs font-bold ${paymentFilter === filter ? 'text-white' : 'text-slate-700'}`}>
-                  {filter === 'ALL' ? 'All bills' : filter === 'FULL_PAYMENT' ? 'Full payment' : 'Exchange'}
-                </Text>
+                <Ionicons name="close" size={15} color="#475569" />
               </Pressable>
-            ))}
+            ) : null}
           </View>
+          <Pressable
+            onPress={() => setShowPaymentFilter(true)}
+            className="min-h-12 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5"
+            accessibilityRole="button"
+            accessibilityLabel={`Payment filter: ${paymentFilterLabel}`}
+          >
+            <View>
+              <Text className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Payment type</Text>
+              <Text className="mt-0.5 text-xs font-semibold text-slate-800">{paymentFilterLabel}</Text>
+            </View>
+            <Ionicons name="chevron-down-outline" size={17} color="#64748B" />
+          </Pressable>
           <ActionButton label="+ New bill" onPress={openNewBill} />
           <View className="flex-row gap-2">
             <Pressable
@@ -3092,44 +3110,94 @@ export default function Billing({
               const billCustomers = decodeArray<RecordValue>(bill.customers);
               const billProducts = decodeArray<RecordValue>(bill.products);
               const customerName = billCustomers.map(item => item.name).filter(Boolean).join(', ');
+              const customerPhone = billCustomers
+                .map(item => String(item.phone || ''))
+                .filter(Boolean)
+                .join(', ');
+              const paidAmount = getNumber(bill.paid_amount);
+              const dueAmount = Math.max(0, getNumber(bill.balance_due));
+              const paymentStatus = dueAmount === 0 ? 'Paid in full' : paidAmount > 0 ? 'Partially paid' : 'Payment due';
+              const customerInitial = customerName.trim().slice(0, 1).toUpperCase() || 'C';
               return (
-                <View key={bill.id} className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-                  <View className="flex-row items-start justify-between gap-3">
-                    <View className="min-w-0 flex-1">
-                      <Text className="text-xs font-semibold text-slate-500">
-                        {formatDate(bill.created_at)}
-                      </Text>
-                      <Text className="mt-1 text-base font-extrabold text-primary-dark">
-                        {bill.invoice_no || `Bill #${bill.id}`}
-                      </Text>
-                      <Text className="mt-1 text-sm text-slate-700" numberOfLines={1}>
-                        {customerName || 'No customer details'}
-                      </Text>
-                    </View>
-                    <View className={`rounded-full px-2.5 py-1 ${
-                      bill.payment_type === 'EXCHANGE_GOLD' ? 'bg-amber-100' : 'bg-emerald-100'
-                    }`}>
-                      <Text className={`text-[10px] font-bold ${
-                        bill.payment_type === 'EXCHANGE_GOLD' ? 'text-amber-800' : 'text-emerald-800'
+                <View key={bill.id} className="relative overflow-hidden rounded-3xl border border-[#E8D39D] bg-[#FFFDF8] shadow-sm">
+                  <View className="absolute bottom-4 left-0 top-4 w-1 rounded-r-full bg-primary" />
+                  <View className="gap-3 p-4 pl-5">
+                    <View className="flex-row items-center gap-3">
+                      <View className="h-11 w-11 items-center justify-center rounded-2xl bg-primary">
+                        <Ionicons name="receipt-outline" size={20} color="#F6D878" />
+                      </View>
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-[9px] font-extrabold uppercase tracking-[1.5px] text-amber-700">Invoice</Text>
+                        <Text className="mt-0.5 text-sm font-black text-[#064A36]" numberOfLines={1}>
+                          {bill.invoice_no || `Bill #${bill.id}`}
+                        </Text>
+                        <Text className="mt-0.5 text-[10px] font-medium text-slate-500">
+                          {formatDate(bill.created_at)}
+                        </Text>
+                      </View>
+                      <View className={`rounded-xl border px-2.5 py-2 ${
+                        bill.payment_type === 'EXCHANGE_GOLD'
+                          ? 'border-amber-200 bg-amber-50'
+                          : 'border-emerald-200 bg-emerald-50'
                       }`}>
-                        {bill.payment_type === 'EXCHANGE_GOLD' ? 'Exchange' : 'Full payment'}
-                      </Text>
+                        <Text className={`text-[9px] font-extrabold uppercase tracking-wide ${
+                          bill.payment_type === 'EXCHANGE_GOLD' ? 'text-amber-800' : 'text-emerald-800'
+                        }`}>
+                          {bill.payment_type === 'EXCHANGE_GOLD' ? 'Exchange' : 'Full payment'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View className="flex-row items-center rounded-2xl border border-emerald-100 bg-white p-3">
+                      <View className="mr-3 h-11 w-11 items-center justify-center rounded-full border border-emerald-100 bg-emerald-50">
+                        <Text className="text-base font-black text-primary">{customerInitial}</Text>
+                      </View>
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-sm font-extrabold text-slate-900" numberOfLines={1}>
+                          {customerName || 'No customer details'}
+                        </Text>
+                        {customerPhone ? (
+                          <Text className="mt-1 text-[10px] font-medium text-slate-500" numberOfLines={1}>
+                            {customerPhone}
+                          </Text>
+                        ) : (
+                          <Text className="mt-1 text-[10px] text-slate-400">Customer contact unavailable</Text>
+                        )}
+                      </View>
+                      <View className="ml-2 rounded-lg bg-slate-50 px-2 py-1.5">
+                        <Text className="text-[9px] font-bold text-slate-600">
+                          {billProducts.length} item{billProducts.length === 1 ? '' : 's'}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View className="flex-row gap-2">
+                      <View className="flex-1 rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+                        <Text className="text-[9px] font-bold uppercase tracking-wide text-emerald-700">Paid</Text>
+                        <Text className="mt-1 text-xs font-extrabold text-emerald-900">{currency(paidAmount)}</Text>
+                      </View>
+                      <View className={`flex-1 rounded-xl border p-3 ${
+                        dueAmount > 0 ? 'border-amber-100 bg-amber-50/80' : 'border-slate-100 bg-slate-50'
+                      }`}>
+                        <Text className={`text-[9px] font-bold uppercase tracking-wide ${
+                          dueAmount > 0 ? 'text-amber-700' : 'text-slate-500'
+                        }`}>Balance due</Text>
+                        <Text className={`mt-1 text-xs font-extrabold ${
+                          dueAmount > 0 ? 'text-amber-900' : 'text-slate-700'
+                        }`}>{currency(dueAmount)}</Text>
+                      </View>
+                    </View>
+
+                    <View className="flex-row items-center justify-between rounded-2xl bg-primary px-4 py-3">
+                      <View>
+                        <Text className="text-[9px] font-extrabold uppercase tracking-[1.5px] text-emerald-100">Invoice total</Text>
+                        <Text className="mt-0.5 text-[10px] font-semibold text-emerald-100">{paymentStatus}</Text>
+                      </View>
+                      <Text className="text-lg font-black text-accent-light">{currency(bill.total_amount)}</Text>
                     </View>
                   </View>
-                  <View className="flex-row justify-between border-t border-slate-100 pt-3">
-                    <View>
-                      <Text className="text-xs text-slate-500">
-                        {billProducts.length} product{billProducts.length === 1 ? '' : 's'}
-                      </Text>
-                      <Text className="mt-1 text-xs text-slate-500">
-                        Paid {currency(bill.paid_amount)} · Due {currency(bill.balance_due)}
-                      </Text>
-                    </View>
-                    <Text className="text-lg font-extrabold text-slate-900">
-                      {currency(bill.total_amount)}
-                    </Text>
-                  </View>
-                  <View className="flex-row flex-wrap justify-end gap-2">
+
+                  <View className="flex-row flex-wrap items-center justify-end gap-2 border-t border-amber-100 bg-white px-4 py-3">
                     <SmallAction
                       label={printingBillId === String(bill.id) ? 'Printing bill' : 'Print bill'}
                       icon="print-outline"
@@ -3187,6 +3255,66 @@ export default function Billing({
           </View>
         )}
       </ScrollView>
+
+      <Modal
+        visible={showPaymentFilter}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPaymentFilter(false)}
+      >
+        <View className="flex-1 justify-end bg-black/45">
+          <Pressable
+            className="absolute inset-0"
+            onPress={() => setShowPaymentFilter(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close payment filter"
+          />
+          <View className="rounded-t-3xl bg-white px-4 pb-8 pt-5">
+            <View className="mb-3 flex-row items-center justify-between">
+              <View>
+                <Text className="text-base font-extrabold text-slate-900">Payment type</Text>
+                <Text className="mt-1 text-[10px] text-slate-500">Choose which bills to show.</Text>
+              </View>
+              <Pressable
+                onPress={() => setShowPaymentFilter(false)}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+                accessibilityRole="button"
+                accessibilityLabel="Close payment filter"
+              >
+                <Ionicons name="close" size={18} color="#64748B" />
+              </Pressable>
+            </View>
+            {([
+              { label: 'All payments', value: 'ALL' },
+              { label: 'Full payment', value: 'FULL_PAYMENT' },
+              { label: 'Exchange gold', value: 'EXCHANGE_GOLD' },
+            ] as const).map(option => {
+              const isSelected = paymentFilter === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => {
+                    setPaymentFilter(option.value);
+                    setShowPaymentFilter(false);
+                  }}
+                  className={`mb-2 flex-row items-center justify-between rounded-xl border px-4 py-3 ${
+                    isSelected ? 'border-primary bg-primary/10' : 'border-slate-200 bg-white'
+                  }`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                >
+                  <Text className={`text-sm font-semibold ${
+                    isSelected ? 'text-primary-dark' : 'text-slate-700'
+                  }`}>
+                    {option.label}
+                  </Text>
+                  {isSelected ? <Ionicons name="checkmark" size={18} color="#004D40" /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
