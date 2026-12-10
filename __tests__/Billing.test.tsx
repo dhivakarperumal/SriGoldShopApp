@@ -45,6 +45,18 @@ const pressButton = (
 beforeEach(() => {
   jest.clearAllMocks();
   (api.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/customers') {
+      return Promise.resolve({
+        data: [{
+          id: 42,
+          full_name: 'Anu Kumar',
+          mobile: '9876543210',
+          email: 'anu@example.test',
+          address: '12 Market Road',
+          city: 'Chennai',
+        }],
+      });
+    }
     if (path === '/billings') return Promise.resolve({ data: [] });
     if (path === '/products') return Promise.resolve({ data: [] });
     if (path === '/product-names') {
@@ -74,10 +86,11 @@ beforeEach(() => {
   (api.post as jest.Mock).mockResolvedValue({ data: { id: 123, invoice_no: 'INV-123' } });
 });
 
-test('adds a saved bilingual name as a manual product and saves its manual pricing fields', async () => {
+test('selects a saved customer and saves a manual product with its pricing fields', async () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = ReactTestRenderer.create(<Billing />);
+    await new Promise<void>(resolve => setImmediate(resolve));
   });
 
   act(() => {
@@ -110,10 +123,11 @@ test('adds a saved bilingual name as a manual product and saves its manual prici
   ).toBe(true);
 
   pressButton(renderer, 'Continue to customer details');
-  act(() => {
-    renderer.root.findByProps({ accessibilityLabel: 'Customer name *' }).props.onChangeText('Customer');
-    renderer.root.findByProps({ accessibilityLabel: 'Phone number *' }).props.onChangeText('1234567890');
-  });
+  pressButton(renderer, 'Choose saved customer');
+  pressButton(renderer, 'Select saved customer Anu Kumar');
+  expect(renderer.root.findByProps({ accessibilityLabel: 'Customer name *' }).props.value).toBe('Anu Kumar');
+  expect(renderer.root.findByProps({ accessibilityLabel: 'Phone number *' }).props.value).toBe('9876543210');
+  expect(renderer.root.findByProps({ accessibilityLabel: 'Email' }).props.value).toBe('anu@example.test');
   pressButton(renderer, 'Continue');
   const saveButton = renderer.root.findByProps({ accessibilityLabel: 'Save bill' });
   await act(async () => {
@@ -121,6 +135,13 @@ test('adds a saved bilingual name as a manual product and saves its manual prici
   });
 
   expect(api.post).toHaveBeenCalledWith('/billings', expect.objectContaining({
+    customers: [expect.objectContaining({
+      customer_id: '42',
+      name: 'Anu Kumar',
+      phone: '9876543210',
+      email: 'anu@example.test',
+      address: '12 Market Road, Chennai',
+    })],
     products: [expect.objectContaining({
       manual_entry: true,
       product_name_id: 7,

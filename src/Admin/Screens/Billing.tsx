@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Image,
   Keyboard,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -48,7 +49,26 @@ type Product = RecordValue & {
   gold_rate_per_gram?: number | string;
   rate_unit?: string;
 };
-type Customer = { name: string; phone: string; email: string; address: string };
+type Customer = {
+  customer_id?: string | number;
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+};
+type SavedCustomer = RecordValue & {
+  id: string | number;
+  full_name?: string;
+  name?: string;
+  mobile?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  city?: string;
+  district?: string;
+  state?: string;
+  pincode?: string;
+};
 type BillProduct = RecordValue & {
   product_id?: string | number;
   product_name?: string;
@@ -431,6 +451,11 @@ export default function Billing({
   const [billStep, setBillStep] = useState<1 | 2 | 3>(1);
   const [editingBill, setEditingBill] = useState<Bill | null>(null);
   const [customer, setCustomer] = useState<Customer>(EMPTY_CUSTOMER);
+  const [savedCustomers, setSavedCustomers] = useState<SavedCustomer[]>([]);
+  const [isLoadingCustomers, setIsLoadingCustomers] = useState(true);
+  const [customersError, setCustomersError] = useState('');
+  const [showCustomerPicker, setShowCustomerPicker] = useState(false);
+  const [customerSearch, setCustomerSearch] = useState('');
   const [products, setProducts] = useState<BillProduct[]>([]);
   const [productSearch, setProductSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All categories');
@@ -472,6 +497,27 @@ export default function Billing({
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
+    }
+  }, []);
+
+  const loadCustomers = useCallback(async () => {
+    setIsLoadingCustomers(true);
+    setCustomersError('');
+    try {
+      const { data } = await api.get<unknown>('/customers');
+      if (!Array.isArray(data)) throw new Error('The server returned an invalid customer list.');
+      const validCustomers = data.filter((value): value is SavedCustomer => {
+        if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+        const id = (value as RecordValue).id;
+        return typeof id === 'number' || (typeof id === 'string' && id.trim().length > 0);
+      });
+      setSavedCustomers(validCustomers);
+    } catch (error) {
+      console.error('Failed to load saved customers for billing:', error);
+      setSavedCustomers([]);
+      setCustomersError(getErrorMessage(error, 'Could not load saved customers.'));
+    } finally {
+      setIsLoadingCustomers(false);
     }
   }, []);
 
@@ -629,6 +675,10 @@ export default function Billing({
     loadSupportingData,
   ]);
 
+  useEffect(() => {
+    loadCustomers();
+  }, [loadCustomers]);
+
   const printBill = useCallback(async (bill: Bill) => {
     const printWithSettings = async (
       settings: typeof DEFAULT_RECEIPT_SETTINGS,
@@ -677,6 +727,22 @@ export default function Billing({
       );
     }
   }, []);
+
+  const filteredCustomers = useMemo(() => {
+    const query = customerSearch.trim().toLowerCase();
+    return savedCustomers.filter(savedCustomer =>
+      [
+        savedCustomer.full_name,
+        savedCustomer.name,
+        savedCustomer.mobile,
+        savedCustomer.phone,
+        savedCustomer.email,
+      ].some(value => String(value || '').toLowerCase().includes(query)),
+    );
+  }, [customerSearch, savedCustomers]);
+  const selectedSavedCustomer = savedCustomers.find(
+    savedCustomer => String(savedCustomer.id) === String(customer.customer_id),
+  );
 
   const filteredBills = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -1178,6 +1244,8 @@ export default function Billing({
     setBillStep(1);
     setEditingBill(null);
     setCustomer(EMPTY_CUSTOMER);
+    setCustomerSearch('');
+    setShowCustomerPicker(false);
     setProducts([]);
     setExchanges([]);
     setPaymentType('FULL_PAYMENT');
@@ -1683,7 +1751,29 @@ export default function Billing({
   };
 
   const updateCustomer = (field: keyof Customer, value: string) => {
-    setCustomer(current => ({ ...current, [field]: value }));
+    setCustomer(current => ({ ...current, [field]: value, customer_id: undefined }));
+  };
+
+  const selectCustomer = (selected?: SavedCustomer) => {
+    if (!selected) {
+      setCustomer(current => ({ ...current, customer_id: undefined }));
+    } else {
+      setCustomer({
+        customer_id: String(selected.id),
+        name: selected.full_name || selected.name || '',
+        phone: selected.mobile || selected.phone || '',
+        email: selected.email || '',
+        address: [
+          selected.address,
+          selected.city,
+          selected.district,
+          selected.state,
+          selected.pincode,
+        ].filter(Boolean).join(', '),
+      });
+    }
+    setCustomerSearch('');
+    setShowCustomerPicker(false);
   };
 
   if (payment) {
@@ -2236,6 +2326,25 @@ export default function Billing({
                   Enter the customer details for this bill. Name and phone are required.
                 </Text>
               </View>
+              <Pressable
+                onPress={() => {
+                  setCustomerSearch('');
+                  setShowCustomerPicker(true);
+                }}
+                className="flex-row items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3"
+                accessibilityRole="button"
+                accessibilityLabel="Choose saved customer"
+              >
+                <Ionicons name="person-circle-outline" size={20} color="#047857" />
+                <Text className="ml-2 flex-1 text-xs font-bold text-emerald-800">
+                  {isLoadingCustomers
+                    ? 'Loading saved customers…'
+                    : customer.customer_id
+                      ? `Change saved customer · ${customer.name}`
+                      : 'Choose saved customer (optional)'}
+                </Text>
+                <Text className="text-base font-bold text-emerald-700">⌄</Text>
+              </Pressable>
               <Field label="Customer name *" value={customer.name} onChangeText={value => updateCustomer('name', value)} placeholder="Enter customer name" />
               <Field label="Phone number *" value={customer.phone} onChangeText={value => updateCustomer('phone', value)} keyboardType="phone-pad" placeholder="Enter phone number" />
               <Field label="Email" value={customer.email} onChangeText={value => updateCustomer('email', value)} keyboardType="email-address" placeholder="Enter email" />
@@ -2735,6 +2844,110 @@ export default function Billing({
             </View>
           </View>
         ) : null}
+
+        <Modal
+          visible={showCustomerPicker}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowCustomerPicker(false)}
+        >
+          <View className="flex-1 justify-end bg-black/45">
+            <Pressable
+              className="absolute inset-0"
+              onPress={() => setShowCustomerPicker(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Close saved customer picker"
+            />
+            <View className="max-h-[82%] rounded-t-3xl bg-white px-4 pb-8 pt-5">
+              <View className="mb-3 flex-row items-center justify-between">
+                <View>
+                  <Text className="text-base font-extrabold text-slate-900">Choose saved customer</Text>
+                  <Text className="mt-1 text-[10px] text-slate-500">Search by name, phone, or email.</Text>
+                </View>
+                <Pressable
+                  onPress={() => setShowCustomerPicker(false)}
+                  className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+                  accessibilityRole="button"
+                  accessibilityLabel="Close saved customer picker"
+                >
+                  <Text className="text-lg font-bold text-slate-500">×</Text>
+                </Pressable>
+              </View>
+              <TextInput
+                value={customerSearch}
+                onChangeText={setCustomerSearch}
+                placeholder="Search name or phone"
+                placeholderTextColor="#94A3B8"
+                className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-800"
+                accessibilityLabel="Search saved customers"
+              />
+              <Pressable
+                onPress={() => selectCustomer()}
+                className="mb-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3"
+                accessibilityRole="button"
+                accessibilityLabel="Use manual customer entry"
+              >
+                <Text className="text-xs font-bold text-emerald-800">Manual entry</Text>
+                <Text className="mt-0.5 text-[10px] text-emerald-700">Keep or enter customer details manually.</Text>
+              </Pressable>
+              {customersError ? (
+                <View className="gap-3 rounded-xl border border-rose-100 bg-rose-50 p-3">
+                  <Text className="text-xs text-rose-700">{customersError}</Text>
+                  <ActionButton
+                    label="Retry loading customers"
+                    onPress={() => { loadCustomers(); }}
+                    secondary
+                  />
+                </View>
+              ) : isLoadingCustomers ? (
+                <View className="flex-row items-center justify-center gap-2 py-6">
+                  <ActivityIndicator color="#004D40" />
+                  <Text className="text-xs text-slate-500">Loading saved customers…</Text>
+                </View>
+              ) : (
+                <ScrollView className="shrink" nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                  {filteredCustomers.map(savedCustomer => {
+                    const name = savedCustomer.full_name || savedCustomer.name || 'Customer';
+                    const phone = savedCustomer.mobile || savedCustomer.phone || '';
+                    const selected = String(customer.customer_id) === String(savedCustomer.id);
+                    return (
+                      <Pressable
+                        key={String(savedCustomer.id)}
+                        onPress={() => selectCustomer(savedCustomer)}
+                        className={`mb-2 rounded-xl border p-3 ${
+                          selected ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'
+                        }`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Select saved customer ${name}`}
+                        accessibilityState={{ selected }}
+                      >
+                        <View className="flex-row items-center">
+                          <View className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-emerald-100">
+                            <Text className="text-sm font-extrabold text-emerald-800">
+                              {name.trim().slice(0, 1).toUpperCase()}
+                            </Text>
+                          </View>
+                          <View className="min-w-0 flex-1">
+                            <Text className="text-sm font-bold text-slate-800">{name}</Text>
+                            <Text className="mt-0.5 text-[10px] text-slate-500">
+                              {[phone, savedCustomer.email].filter(Boolean).join(' · ') || 'No contact details'}
+                            </Text>
+                          </View>
+                          {selected ? <Text className="text-sm font-extrabold text-emerald-700">✓</Text> : null}
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                  {filteredCustomers.length === 0 ? (
+                    <Text className="py-5 text-center text-xs text-slate-500">
+                      {savedCustomers.length ? 'No customers match your search.' : 'No saved customers found.'}
+                    </Text>
+                  ) : null}
+                </ScrollView>
+              )}
+            </View>
+          </View>
+        </Modal>
 
       </View>
     );
