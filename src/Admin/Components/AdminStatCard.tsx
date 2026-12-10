@@ -79,6 +79,8 @@ export default function AdminStatCard({
   tone,
   columns = 2,
   detail,
+  fullWidth = false,
+  accessible = true,
 }: {
   label: string;
   value: number | string;
@@ -86,6 +88,8 @@ export default function AdminStatCard({
   tone: StatTone;
   columns?: 2 | 3;
   detail?: string;
+  fullWidth?: boolean;
+  accessible?: boolean;
 }) {
   const { backgroundColor, accentColor } = TONES[tone];
   const iconBadge = (
@@ -138,10 +142,10 @@ export default function AdminStatCard({
 
   return (
     <View
-      className={`relative mb-3 min-h-[108px] ${columns === 3 ? 'w-[31.5%]' : 'w-[48.5%]'} overflow-hidden rounded-[18px] border-2 px-2.5 pb-2 pt-2 shadow-lg`}
+      className={`relative mb-3 min-h-[108px] ${fullWidth ? 'w-full' : columns === 3 ? 'w-[31.5%]' : 'w-[48.5%]'} overflow-hidden rounded-[18px] border-2 px-2.5 pb-2 pt-2 shadow-lg`}
       style={{ backgroundColor, borderColor: accentColor }}
       accessibilityLabel={`${label}: ${value}`}
-      accessible
+      accessible={accessible}
     >
       <View className="absolute -left-3 -right-3 bottom-0 h-24" pointerEvents="none">
         <Svg width="100%" height="100%" viewBox="0 0 300 96" preserveAspectRatio="none">
