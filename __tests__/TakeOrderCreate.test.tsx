@@ -60,33 +60,37 @@ test('confirms an added product in its card and order feedback', async () => {
     renderer = ReactTestRenderer.create(
       <TakeOrderCreate onBack={jest.fn()} onCreated={jest.fn()} />,
     );
+    await new Promise(resolve => setImmediate(resolve));
   });
 
-  expect(
-    renderer.root.findByProps({
-      accessibilityLabel: 'Add Silver Ring to take order',
-    }),
-  ).toBeTruthy();
-  const addButton = renderer.root.findByProps({
-    accessibilityLabel: 'Add Gold Necklace to take order',
-  });
-  act(() => addButton.props.onPress());
+  try {
+    expect(
+      renderer.root.findByProps({
+        accessibilityLabel: 'Add Silver Ring to take order',
+      }),
+    ).toBeTruthy();
+    const addButton = renderer.root.findByProps({
+      accessibilityLabel: 'Add Gold Necklace to take order',
+    });
+    act(() => addButton.props.onPress());
 
-  expect(
-    renderer.root.findByProps({
-      accessibilityLabel: 'Added Gold Necklace to take order, quantity 1',
-    }),
-  ).toBeTruthy();
-  expect(
-    renderer.root.findAllByType(Text).some(
-      node => node.props.children === '✓ Gold Necklace added to order',
-    ),
-  ).toBe(true);
-  expect(
-    renderer.root.findAllByType(Text).some(
-      node => node.props.children === '✓ Added · 1',
-    ),
-  ).toBe(true);
-
-  act(() => renderer.unmount());
+    expect(
+      renderer.root.findByProps({
+        accessibilityLabel: 'Added Gold Necklace to take order, quantity 1',
+      }),
+    ).toBeTruthy();
+    expect(
+      renderer.root.findAllByType(Text).some(
+        node => Array.isArray(node.props.children) &&
+          node.props.children.join('') === '✓ Gold Necklace added to order',
+      ),
+    ).toBe(true);
+    expect(
+      renderer.root.findAllByType(Text).some(
+        node => node.props.children === '✓ Added · 1',
+      ),
+    ).toBe(true);
+  } finally {
+    act(() => renderer.unmount());
+  }
 });
