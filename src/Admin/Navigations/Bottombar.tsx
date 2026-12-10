@@ -106,13 +106,22 @@ function BottomNavigation({ activeRoute, onSelect }: BottomNavigationProps) {
         visible={isCreateMenuOpen}
         animationType="fade"
         onRequestClose={() => setIsCreateMenuOpen(false)}
+        statusBarTranslucent
+        navigationBarTranslucent
       >
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          className="justify-end bg-slate-950/45 px-4 pb-8"
-          onPress={() => setIsCreateMenuOpen(false)}
-        >
-          <View className="rounded-3xl border border-slate-200 bg-white p-5">
+        <View className="flex-1 justify-end">
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            className="bg-slate-950/45"
+            onPress={() => setIsCreateMenuOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close create menu"
+          />
+          <View
+            className="w-full rounded-t-[28px] border-t border-slate-200 bg-white px-5 pt-5"
+            style={{ paddingBottom: Math.max(insets.bottom, 20) }}
+            accessibilityViewIsModal
+          >
             <View className="mb-4 flex-row items-start justify-between">
               <View>
                 <Text className="text-lg font-extrabold text-slate-900">What would you like to create?</Text>
@@ -164,7 +173,7 @@ function BottomNavigation({ activeRoute, onSelect }: BottomNavigationProps) {
               <Text className="text-lg font-bold text-amber-700">›</Text>
             </Pressable>
           </View>
-        </Pressable>
+        </View>
       </Modal>
     </View>
   );
