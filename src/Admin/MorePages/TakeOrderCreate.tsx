@@ -71,7 +71,7 @@ type CustomerForm = {
   pincode: string;
   address: string;
 };
-type Step = 'products' | 'summary' | 'customer';
+type Step = 'products' | 'customer' | 'summary';
 
 const EMPTY_CUSTOMER: CustomerForm = {
   customer_id: '',
@@ -643,7 +643,7 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
       .some(value => String(value || '').toLowerCase().includes(query));
   });
 
-  const goToSummary = () => {
+  const goToCustomer = () => {
     if (!cart.length) {
       Alert.alert('Products required', 'Add a product before continuing.');
       return;
@@ -652,7 +652,7 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
       Alert.alert('Product pricing unavailable', 'Correct any product weight or rate issue before continuing.');
       return;
     }
-    setStep('summary');
+    setStep('customer');
   };
 
   return (
@@ -660,7 +660,7 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
       <View className="flex-row items-center justify-between border-b border-[#00382E] bg-primary px-4 py-3">
         <View className="flex-1 flex-row items-center">
           <Pressable
-            onPress={step === 'products' ? onBack : () => setStep(step === 'customer' ? 'summary' : 'products')}
+            onPress={step === 'products' ? onBack : () => setStep(step === 'summary' ? 'customer' : 'products')}
             className="mr-3 h-10 w-10 items-center justify-center rounded-xl border border-emerald-700/60 bg-emerald-900/40"
             accessibilityRole="button"
             accessibilityLabel={step === 'products' ? 'Back to take orders' : 'Go to previous step'}
@@ -672,7 +672,7 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
               {initialOrder ? 'Edit Take Order' : 'Create Take Order'}
             </Text>
             <Text className="text-[10px] text-emerald-200">
-              {step === 'products' ? 'Choose products' : step === 'summary' ? 'Review totals' : 'Customer details'}
+              {step === 'products' ? 'Choose products' : step === 'customer' ? 'Customer details' : 'Review totals'}
             </Text>
           </View>
         </View>
@@ -682,14 +682,21 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
       </View>
 
       <View className="flex-row gap-1.5 px-4 pb-2 pt-3">
-        {(['products', 'summary', 'customer'] as const).map((currentStep, index) => {
-          const labels = ['Products', 'Summary', 'Customer'];
+        {(['products', 'customer', 'summary'] as const).map((currentStep, index) => {
+          const labels = ['Products', 'Customer', 'Summary'];
           const active = step === currentStep;
           return (
             <Pressable
               key={currentStep}
               onPress={() => {
-                if (currentStep === 'products' || cart.length > 0) setStep(currentStep);
+                if (
+                  currentStep === 'products' ||
+                  (cart.length > 0 &&
+                    (currentStep === 'customer' ||
+                      (currentStep === 'summary' && step !== 'products')))
+                ) {
+                  setStep(currentStep);
+                }
               }}
               className={`flex-1 flex-row items-center justify-center gap-1 rounded-lg px-1 py-2 ${active ? 'bg-emerald-100' : 'bg-slate-100'}`}
               accessibilityRole="tab"
@@ -995,31 +1002,33 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
         <View className="flex-row gap-2">
           {step === 'products' ? (
             <Pressable
-              onPress={goToSummary}
+              onPress={goToCustomer}
               disabled={!cart.length || invalidWeight}
               className={`flex-1 items-center rounded-xl py-3.5 ${cart.length && !invalidWeight ? 'bg-primary' : 'bg-slate-300'}`}
               accessibilityRole="button"
-              accessibilityLabel="Continue to order summary"
+              accessibilityLabel="Continue to customer details"
             >
               <Text className="text-sm font-extrabold text-white">Next · {itemCount} item{itemCount === 1 ? '' : 's'}</Text>
             </Pressable>
-          ) : step === 'summary' ? (
+          ) : step === 'customer' ? (
             <>
               <Pressable onPress={() => setStep('products')} className="flex-1 items-center rounded-xl border border-slate-200 bg-white py-3.5">
                 <Text className="text-sm font-bold text-slate-700">Products</Text>
               </Pressable>
               <Pressable
-                onPress={() => setStep('customer')}
-                disabled={!validGstRate || !validDiscount || !validAdvance || invalidWeight}
-                className={`flex-1 items-center rounded-xl py-3.5 ${validGstRate && validDiscount && validAdvance && !invalidWeight ? 'bg-primary' : 'bg-slate-300'}`}
+                onPress={() => setStep('summary')}
+                disabled={!cart.length || invalidWeight}
+                className={`flex-1 items-center rounded-xl py-3.5 ${cart.length && !invalidWeight ? 'bg-primary' : 'bg-slate-300'}`}
+                accessibilityRole="button"
+                accessibilityLabel="Continue to order summary"
               >
-                <Text className="text-sm font-extrabold text-white">Customer Details</Text>
+                <Text className="text-sm font-extrabold text-white">Order Summary</Text>
               </Pressable>
             </>
           ) : (
             <>
-              <Pressable onPress={() => setStep('summary')} className="flex-1 items-center rounded-xl border border-slate-200 bg-white py-3.5">
-                <Text className="text-sm font-bold text-slate-700">Review</Text>
+              <Pressable onPress={() => setStep('customer')} className="flex-1 items-center rounded-xl border border-slate-200 bg-white py-3.5">
+                <Text className="text-sm font-bold text-slate-700">Customer Details</Text>
               </Pressable>
               <Pressable
                 onPress={submitOrder}

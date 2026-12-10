@@ -54,7 +54,7 @@ beforeEach(() => {
   });
 });
 
-test('keeps Next outside the scroll area and highlights added product cards', async () => {
+test('orders customer details before summary and keeps navigation fixed', async () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = ReactTestRenderer.create(
@@ -67,12 +67,12 @@ test('keeps Next outside the scroll area and highlights added product cards', as
     const scrollView = renderer.root.findByType(ScrollView);
     expect(
       scrollView.findAllByProps({
-        accessibilityLabel: 'Continue to order summary',
+        accessibilityLabel: 'Continue to customer details',
       }),
     ).toHaveLength(0);
     expect(
       renderer.root.findByProps({
-        accessibilityLabel: 'Continue to order summary',
+        accessibilityLabel: 'Continue to customer details',
       }),
     ).toBeTruthy();
     expect(
@@ -106,6 +106,28 @@ test('keeps Next outside the scroll area and highlights added product cards', as
     expect(
       renderer.root.findAllByType(Text).some(
         node => node.props.children === '✓ Added',
+      ),
+    ).toBe(true);
+
+    act(() => {
+      renderer.root.findByProps({
+        accessibilityLabel: 'Continue to customer details',
+      }).props.onPress();
+    });
+    expect(
+      renderer.root.findAllByType(Text).some(
+        node => node.props.children === 'Customer & delivery details',
+      ),
+    ).toBe(true);
+
+    act(() => {
+      renderer.root.findByProps({
+        accessibilityLabel: 'Continue to order summary',
+      }).props.onPress();
+    });
+    expect(
+      renderer.root.findAllByType(Text).some(
+        node => node.props.children === 'Order Summary',
       ),
     ).toBe(true);
   } finally {
