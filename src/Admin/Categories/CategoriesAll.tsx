@@ -20,6 +20,7 @@ import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminStatCard from '../Components/AdminStatCard';
 import AdminSearchInput from '../Components/AdminSearchInput';
 
 export type Category = {
@@ -125,6 +126,10 @@ function CategoriesAll({ onBack, onAddCategory, onEditCategory }: CategoriesAllP
       `${category.name} ${category.catId}`.toLowerCase().includes(query),
     );
   }, [categories, search]);
+  const activeCategoryCount = categories.filter(
+    category => category.status?.toLowerCase() !== 'inactive',
+  ).length;
+  const inactiveCategoryCount = categories.length - activeCategoryCount;
 
   const nextCategoryId = useMemo(() => {
     const maxId = categories.reduce((max, category) => {
@@ -199,6 +204,29 @@ function CategoriesAll({ onBack, onAddCategory, onEditCategory }: CategoriesAllP
           />
         }
       >
+        {isLoading ? (
+          <View className="mb-2 flex-row flex-wrap justify-between">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="mb-3 h-[108px] w-[31.5%] justify-between rounded-[18px] border-2 border-[#E6BF5A] bg-[#063D32] p-3"
+              >
+                <View className="flex-row items-center">
+                  <AdminSkeleton className="mr-2 h-6 w-1 rounded-full bg-[#416A5E]" />
+                  <AdminSkeleton className="h-3 w-2/3 rounded bg-[#416A5E]" />
+                </View>
+                <AdminSkeleton className="h-7 w-1/2 rounded bg-[#416A5E]" />
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View className="mb-2 flex-row flex-wrap justify-between">
+            <AdminStatCard label="Total" value={categories.length} icon="list" tone="green" columns={3} />
+            <AdminStatCard label="Active" value={activeCategoryCount} icon="check" tone="blue" columns={3} />
+            <AdminStatCard label="Inactive" value={inactiveCategoryCount} icon="pause" tone="purple" columns={3} />
+          </View>
+        )}
+
         <View className="mb-4">
           <AdminSearchInput
             value={search}
