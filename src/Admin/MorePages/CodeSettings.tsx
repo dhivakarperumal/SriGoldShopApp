@@ -60,6 +60,7 @@ function CodeSettings({ onBack }: { onBack: () => void }) {
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [openCodeType, setOpenCodeType] = useState<CodeType | null>('product');
 
   const loadSettings = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -178,17 +179,6 @@ function CodeSettings({ onBack }: { onBack: () => void }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View className="gap-2 rounded-2xl bg-[#003B3B] p-5">
-          <Text className="text-xs font-bold uppercase tracking-widest text-emerald-200">
-            Admin preferences
-          </Text>
-          <Text className="text-xl font-black text-white">Code Generation</Text>
-          <Text className="text-xs leading-5 text-white/75">
-            Set the shop prefix, type codes, separators, and sequence length used for new records.
-            Each record type, including billing, uses the same configurable code format.
-          </Text>
-        </View>
-
         {loading && !refreshing ? (
           <View className="gap-4 rounded-2xl border border-slate-200 bg-white p-4">
             {[0, 1, 2, 3, 4, 5].map(index => (
@@ -275,48 +265,69 @@ function CodeSettings({ onBack }: { onBack: () => void }) {
                   config.prefix || 'PR',
                   '1'.padStart(digits, '0'),
                 ].join(settings.separator);
+                const isOpen = openCodeType === key;
 
                 return (
                   <View
                     key={key}
-                    className="gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                   >
-                    <Text className="text-sm font-extrabold text-slate-900">{label}</Text>
-                    <View className="flex-row gap-3">
-                      <View className="flex-1 gap-2">
-                        <Text className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                          Type code
+                    <Pressable
+                      onPress={() => setOpenCodeType(current => current === key ? null : key)}
+                      className="flex-row items-center justify-between gap-3 px-4 py-3.5"
+                      accessibilityRole="button"
+                      accessibilityLabel={`Toggle ${label} code settings`}
+                      accessibilityState={{ expanded: isOpen }}
+                    >
+                      <View className="min-w-0 flex-1">
+                        <Text className="text-sm font-extrabold text-slate-900">{label}</Text>
+                        <Text className="mt-1 font-mono text-xs font-semibold text-primary-dark" numberOfLines={1}>
+                          {preview}
                         </Text>
-                        <TextInput
-                          value={config.prefix}
-                          onChangeText={value => updateCode(key, 'prefix', value)}
-                          maxLength={12}
-                          autoCapitalize="characters"
-                          autoCorrect={false}
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold uppercase text-slate-800"
-                          accessibilityLabel={`${label} type code`}
-                        />
                       </View>
-                      <View className="w-28 gap-2">
-                        <Text className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                          Number length
-                        </Text>
-                        <TextInput
-                          value={String(config.digits)}
-                          onChangeText={value => updateCode(key, 'digits', value)}
-                          keyboardType="number-pad"
-                          maxLength={1}
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-800"
-                          accessibilityLabel={`${label} number length`}
-                        />
-                      </View>
-                    </View>
-                    <View className="flex-row items-center rounded-xl bg-emerald-50 px-3 py-3">
-                      <Text className="mr-2 text-xs font-bold text-emerald-800">Example</Text>
-                      <Text className="flex-1 font-mono text-sm font-bold text-emerald-900" numberOfLines={1}>
-                        {preview}
+                      <Text className="text-lg font-bold text-slate-500">
+                        {isOpen ? '⌃' : '⌄'}
                       </Text>
-                    </View>
+                    </Pressable>
+                    {isOpen ? (
+                      <View className="gap-3 border-t border-slate-100 bg-slate-50/60 p-4">
+                        <View className="flex-row gap-3">
+                          <View className="flex-1 gap-2">
+                            <Text className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                              Type code
+                            </Text>
+                            <TextInput
+                              value={config.prefix}
+                              onChangeText={value => updateCode(key, 'prefix', value)}
+                              maxLength={12}
+                              autoCapitalize="characters"
+                              autoCorrect={false}
+                              className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold uppercase text-slate-800"
+                              accessibilityLabel={`${label} type code`}
+                            />
+                          </View>
+                          <View className="w-28 gap-2">
+                            <Text className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                              Number length
+                            </Text>
+                            <TextInput
+                              value={String(config.digits)}
+                              onChangeText={value => updateCode(key, 'digits', value)}
+                              keyboardType="number-pad"
+                              maxLength={1}
+                              className="rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm text-slate-800"
+                              accessibilityLabel={`${label} number length`}
+                            />
+                          </View>
+                        </View>
+                        <View className="flex-row items-center rounded-xl bg-emerald-50 px-3 py-3">
+                          <Text className="mr-2 text-xs font-bold text-emerald-800">Example</Text>
+                          <Text className="flex-1 font-mono text-sm font-bold text-emerald-900" numberOfLines={1}>
+                            {preview}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : null}
                   </View>
                 );
               })}

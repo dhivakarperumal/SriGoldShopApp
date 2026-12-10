@@ -37,6 +37,18 @@ test('shows billing code inputs and preview using the shared code format', async
   });
 
   expect(
+    renderer.root.findByProps({ accessibilityLabel: 'Product type code' }).props.value,
+  ).toBe('PR');
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Toggle Billing code settings' })
+      .props.onPress();
+  });
+
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Product type code' }),
+  ).toHaveLength(0);
+  expect(
     renderer.root.findByProps({ accessibilityLabel: 'Billing type code' }).props.value,
   ).toBe('BI');
   expect(
@@ -45,6 +57,15 @@ test('shows billing code inputs and preview using the shared code format', async
   expect(
     renderer.root.findAll(node => node.props.children === 'SR-BI-001'),
   ).not.toHaveLength(0);
+
+  act(() => {
+    renderer.root
+      .findByProps({ accessibilityLabel: 'Toggle Billing code settings' })
+      .props.onPress();
+  });
+  expect(
+    renderer.root.findAllByProps({ accessibilityLabel: 'Billing type code' }),
+  ).toHaveLength(0);
 
   act(() => renderer.unmount());
 });
