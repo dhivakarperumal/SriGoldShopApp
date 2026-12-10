@@ -23,6 +23,7 @@ import { errorCodes, isErrorWithCode, keepLocalCopy, pick, saveDocuments, types 
 import api, { API_BASE_URL } from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminStatCard from '../Components/AdminStatCard';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import {
   DEFAULT_RECEIPT_SETTINGS,
   normalizeReceiptSettings,
@@ -1933,10 +1934,19 @@ export default function Billing({
                           <ActionButton label="Retry loading products" onPress={() => { loadCatalog(); }} secondary />
                         </View>
                       ) : null}
-                      {catalog.length === 0 && !catalogError ? (
-                        <View className="items-center py-5">
-                          <ActivityIndicator color="#004D40" />
-                          <Text className="mt-2 text-xs text-slate-500">Loading products…</Text>
+                      {isCatalogLoading && catalog.length === 0 && !catalogError ? (
+                        <View className="flex-row flex-wrap">
+                          {[0, 1, 2, 3].map(index => (
+                            <View key={index} className="w-1/2 px-1 pb-2">
+                              <View className="min-h-52 gap-2 rounded-xl border border-slate-100 bg-white p-2">
+                                <AdminSkeleton className="mb-1 h-24 w-full rounded-lg" />
+                                <AdminSkeleton className="h-4 w-3/4 rounded" />
+                                <AdminSkeleton className="h-3 w-1/2 rounded" />
+                                <AdminSkeleton className="h-4 w-2/3 rounded" />
+                                <AdminSkeleton className="mt-1 h-8 w-full rounded-lg" />
+                              </View>
+                            </View>
+                          ))}
                         </View>
                       ) : visibleProducts.length ? (
                         <View className="flex-row flex-wrap">
@@ -2007,7 +2017,9 @@ export default function Billing({
                         </View>
                       ) : (
                         <Text className="py-4 text-center text-sm text-slate-500">
-                          No active products match this search.
+                          {catalog.length
+                            ? 'No active products match this search.'
+                            : 'No active products are available.'}
                         </Text>
                       )}
                     </ScrollView>
@@ -2018,9 +2030,9 @@ export default function Billing({
                       Add an item using a saved English and Tamil product name.
                     </Text>
                     {isLoadingProductNames ? (
-                      <View className="flex-row items-center gap-2 py-2">
-                        <ActivityIndicator size="small" color="#004D40" />
-                        <Text className="text-xs text-slate-500">Loading saved product names…</Text>
+                      <View className="gap-2 py-2">
+                        <AdminSkeleton className="h-3 w-1/3 rounded" />
+                        <AdminSkeleton className="h-11 w-full rounded-xl" />
                       </View>
                     ) : productNamesError ? (
                       <View className="gap-2 rounded-xl bg-rose-50 p-3">
@@ -2561,9 +2573,10 @@ export default function Billing({
                 </Pressable>
               </View>
               {manualPicker === 'product_name' && isLoadingProductNames ? (
-                <View className="items-center py-6">
-                  <ActivityIndicator color="#004D40" />
-                  <Text className="mt-2 text-sm text-slate-500">Loading saved names…</Text>
+                <View className="gap-3 py-4">
+                  {[0, 1, 2, 3].map(index => (
+                    <AdminSkeleton key={index} className="h-10 w-full rounded-lg" />
+                  ))}
                 </View>
               ) : manualPicker === 'product_name' && productNamesError ? (
                 <View className="gap-3 py-4">
@@ -2737,22 +2750,33 @@ export default function Billing({
           />
         }
       >
-        <View className="flex-row flex-wrap justify-between">
-          <AdminStatCard
-            label="Total billed"
-            value={currency(totalBilled)}
-            icon="fund"
-            tone="green"
-            detail={`${bills.length} bills`}
-          />
-          <AdminStatCard
-            label="Today"
-            value={currency(todayBilled)}
-            icon="calendar"
-            tone="blue"
-            detail="Today’s sales"
-          />
-        </View>
+        {isLoading ? (
+          <View className="flex-row flex-wrap justify-between">
+            {[0, 1].map(index => (
+              <AdminSkeleton
+                key={index}
+                className="mb-3 h-[108px] w-[48.5%] rounded-[18px]"
+              />
+            ))}
+          </View>
+        ) : (
+          <View className="flex-row flex-wrap justify-between">
+            <AdminStatCard
+              label="Total billed"
+              value={currency(totalBilled)}
+              icon="fund"
+              tone="green"
+              detail={`${bills.length} bills`}
+            />
+            <AdminStatCard
+              label="Today"
+              value={currency(todayBilled)}
+              icon="calendar"
+              tone="blue"
+              detail="Today’s sales"
+            />
+          </View>
+        )}
 
         <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <TextInput
@@ -2815,9 +2839,34 @@ export default function Billing({
         ) : null}
 
         {isLoading ? (
-          <View className="items-center rounded-2xl bg-white py-12">
-            <ActivityIndicator color="#004D40" />
-            <Text className="mt-3 text-sm text-slate-500">Loading bills…</Text>
+          <View className="gap-3">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+              >
+                <View className="flex-row items-start justify-between gap-3">
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-3 w-1/3 rounded" />
+                    <AdminSkeleton className="h-5 w-1/2 rounded" />
+                    <AdminSkeleton className="h-4 w-2/3 rounded" />
+                  </View>
+                  <AdminSkeleton className="h-6 w-24 rounded-full" />
+                </View>
+                <View className="flex-row justify-between border-t border-slate-100 pt-3">
+                  <View className="gap-2">
+                    <AdminSkeleton className="h-3 w-20 rounded" />
+                    <AdminSkeleton className="h-3 w-28 rounded" />
+                  </View>
+                  <AdminSkeleton className="h-6 w-24 rounded" />
+                </View>
+                <View className="flex-row justify-end gap-2">
+                  <AdminSkeleton className="h-9 w-20 rounded-lg" />
+                  <AdminSkeleton className="h-9 w-20 rounded-lg" />
+                  <AdminSkeleton className="h-9 w-20 rounded-lg" />
+                </View>
+              </View>
+            ))}
           </View>
         ) : filteredBills.length ? (
           <View className="gap-3">
