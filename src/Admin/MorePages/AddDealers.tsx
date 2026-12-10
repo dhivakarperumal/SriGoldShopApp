@@ -95,11 +95,15 @@ function AddDealers({ onBack, onCreated }: Props) {
   const [categories, setCategories] = useState<DealerCategory[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(true);
   const [categoryError, setCategoryError] = useState('');
+  const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [retry, setRetry] = useState(0);
   const activeCategories = useMemo(
     () => categories.filter(category => category.active !== false),
     [categories],
+  );
+  const selectedCategory = activeCategories.find(
+    category => String(category.id) === form.category_id,
   );
   const activePurities = form.opening_metal_type === 'Gold' ? PURITIES : ['999'];
   const updateForm = <K extends keyof DealerForm>(key: K, value: DealerForm[K]) => {
@@ -278,11 +282,65 @@ function AddDealers({ onBack, onCreated }: Props) {
                 </Pressable>
               </View>
             ) : activeCategories.length ? (
-              <ChoiceRow
-                values={activeCategories.map(category => [String(category.id), category.name] as const)}
-                selected={form.category_id}
-                onSelect={value => updateForm('category_id', value)}
-              />
+              <View>
+                <Pressable
+                  onPress={() => setIsCategoryPickerOpen(open => !open)}
+                  className="min-h-12 flex-row items-center justify-between rounded-xl border border-border bg-surface px-3"
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isCategoryPickerOpen }}
+                  accessibilityLabel={`Dealer category: ${selectedCategory?.name ?? 'Select a category'}`}
+                >
+                  <Text
+                    className={`flex-1 text-sm ${
+                      selectedCategory ? 'text-slate-800' : 'text-slate-400'
+                    }`}
+                    numberOfLines={1}
+                  >
+                    {selectedCategory?.name ?? 'Select a category'}
+                  </Text>
+                  <Text className="ml-2 text-sm text-slate-500">
+                    {isCategoryPickerOpen ? '⌃' : '⌄'}
+                  </Text>
+                </Pressable>
+                {isCategoryPickerOpen ? (
+                  <ScrollView
+                    className="mt-2 max-h-52 rounded-xl border border-border bg-surface p-2"
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                  >
+                    {activeCategories.map(category => {
+                      const categoryId = String(category.id);
+                      const isSelected = form.category_id === categoryId;
+                      return (
+                        <Pressable
+                          key={categoryId}
+                          onPress={() => {
+                            updateForm('category_id', categoryId);
+                            setIsCategoryPickerOpen(false);
+                          }}
+                          className={`mb-1 flex-row items-center justify-between rounded-lg border px-3 py-3 ${
+                            isSelected ? 'border-primary bg-primary/10' : 'border-border bg-surface'
+                          }`}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: isSelected }}
+                          accessibilityLabel={`Select dealer category ${category.name}`}
+                        >
+                          <Text
+                            className={`text-sm font-semibold ${
+                              isSelected ? 'text-primary-dark' : 'text-slate-700'
+                            }`}
+                          >
+                            {category.name}
+                          </Text>
+                          {isSelected ? (
+                            <Text className="font-bold text-primary">✓</Text>
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                ) : null}
+              </View>
             ) : (
               <Text className="text-xs text-rose-700">No active dealer categories are available.</Text>
             )}
