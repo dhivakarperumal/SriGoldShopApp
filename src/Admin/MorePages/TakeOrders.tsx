@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Alert } from '../../Components/AppAlert';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
@@ -18,6 +19,7 @@ import AdminSkeleton from '../Components/AdminSkeleton';
 import AdminStatCard from '../Components/AdminStatCard';
 
 type RecordValue = Record<string, unknown>;
+type DetailIconName = 'calendar' | 'chevron' | 'customer' | 'edit' | 'phone' | 'products' | 'reference' | 'summary';
 type OrderCustomer = RecordValue & {
   name?: string;
   phone?: string;
@@ -522,13 +524,34 @@ function TakeOrderDetails({
 
   return (
     <View className="gap-4">
-      <View className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-white p-4">
-        <Text className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Take order details</Text>
-        <Text className="mt-1 text-xl font-black text-slate-900">{order.order_no || `#${order.id}`}</Text>
-        <Text className="mt-1 text-xs text-slate-500">{formatDate(order.created_at)}</Text>
+      <View className="relative overflow-hidden rounded-[26px] border border-[#0D5A49] bg-primary p-4 shadow-lg">
+        <View className="absolute -right-7 -top-8 h-32 w-32 rounded-full bg-white/5" pointerEvents="none" />
+        <View className="absolute -bottom-12 right-20 h-28 w-28 rounded-full bg-accent opacity-10" pointerEvents="none" />
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="min-w-0 flex-1">
+            <View className="mb-2 flex-row items-center">
+              <View className="mr-2 h-1 w-6 rounded-full bg-accent" />
+              <Text className="text-[9px] font-extrabold uppercase tracking-[2px] text-accent-light">Order overview</Text>
+            </View>
+            <Text className="text-xl font-black text-white" numberOfLines={1}>
+              {order.order_no || `#${order.id}`}
+            </Text>
+            <View className="mt-2 flex-row items-center">
+              <DetailIcon name="calendar" size={13} color="#D9EDE4" />
+              <Text className="ml-1.5 flex-1 text-[10px] font-medium text-emerald-100">
+                {formatDate(order.created_at)}
+              </Text>
+            </View>
+          </View>
+          <View className="items-end rounded-2xl border border-white/15 bg-white/10 px-3 py-2.5">
+            <Text className="text-[9px] font-bold uppercase tracking-wide text-emerald-100">Order total</Text>
+            <Text className="mt-1 text-base font-black text-accent-light">{formatCurrency(order.total_amount)}</Text>
+          </View>
+        </View>
+
         <View className="mt-4 flex-row gap-2">
-          <View className="flex-1 rounded-xl border border-emerald-100 bg-emerald-50 p-3">
-            <Text className="text-[9px] font-bold uppercase tracking-wide text-emerald-700">Order status</Text>
+          <View className="flex-1 rounded-2xl border border-white/15 bg-white/10 p-3">
+            <Text className="text-[9px] font-bold uppercase tracking-wide text-emerald-100">Order status</Text>
             <Pressable
               onPress={onChangeStatus}
               disabled={!canEdit || updating}
@@ -536,25 +559,15 @@ function TakeOrderDetails({
               accessibilityRole="button"
               accessibilityLabel={`Change status for ${order.order_no || 'take order'}`}
             >
-              {updating ? <ActivityIndicator size="small" color="#047857" /> : null}
-              <Text className="text-xs font-extrabold text-emerald-800">{status}</Text>
-              {canEdit ? <Text className="text-[10px] text-emerald-700">⌄</Text> : null}
+              {updating ? <ActivityIndicator size="small" color="#F6D878" /> : null}
+              <Text className="flex-1 text-xs font-extrabold text-white" numberOfLines={1}>{status}</Text>
+              {canEdit ? <DetailIcon name="chevron" size={14} color="#F6D878" /> : null}
             </Pressable>
           </View>
-          <View className={`flex-1 rounded-xl border p-3 ${
-            paymentStatus === 'Paid'
-              ? 'border-emerald-200 bg-emerald-50'
-              : paymentStatus === 'Partial'
-                ? 'border-amber-100 bg-amber-50'
-                : 'border-rose-100 bg-rose-50'
-          }`}>
-            <Text className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Payment status</Text>
-            <Text className={`text-[10px] font-extrabold ${
-              paymentStatus === 'Paid'
-                ? 'text-emerald-800'
-                : paymentStatus === 'Partial'
-                  ? 'text-amber-800'
-                  : 'text-rose-800'
+          <View className="flex-1 rounded-2xl border border-white/15 bg-white/10 p-3">
+            <Text className="text-[9px] font-bold uppercase tracking-wide text-emerald-100">Payment status</Text>
+            <Text className={`mt-1 text-xs font-extrabold ${
+              paymentStatus === 'Paid' ? 'text-emerald-200' : paymentStatus === 'Partial' ? 'text-accent-light' : 'text-rose-200'
             }`}>
               {paymentStatus}
             </Text>
@@ -563,23 +576,46 @@ function TakeOrderDetails({
         {canEdit ? (
           <Pressable
             onPress={onEdit}
-            className="mt-3 self-start rounded-lg bg-primary px-3 py-2.5"
+            className="mt-3 self-start flex-row items-center rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 active:bg-white/15"
             accessibilityRole="button"
             accessibilityLabel={`Edit ${order.order_no || 'take order'}`}
           >
-            <Text className="text-[10px] font-bold text-white">Edit order</Text>
+            <DetailIcon name="edit" size={15} color="#F6D878" />
+            <Text className="ml-1.5 text-[10px] font-extrabold text-white">Edit order</Text>
           </Pressable>
         ) : null}
       </View>
 
-      <DetailSection title="Customer information">
-        <DetailField label="Name" value={order.customer.name || 'Customer'} />
-        <DetailField label="Phone" value={order.customer.phone || '—'} />
+      <DetailSection
+        title="Customer information"
+        subtitle="Customer & delivery"
+        icon="customer"
+      >
+        <View className="flex-row items-center rounded-2xl border border-emerald-100 bg-[#F3F8F1] p-3">
+          <View className="mr-3 h-12 w-12 items-center justify-center rounded-full border border-[#D5E8CF] bg-white">
+            <Text className="text-lg font-black text-primary">
+              {(order.customer.name || 'C').trim().slice(0, 1).toUpperCase()}
+            </Text>
+          </View>
+          <View className="min-w-0 flex-1">
+            <Text className="text-sm font-extrabold text-[#064A36]" numberOfLines={1}>
+              {order.customer.name || 'Customer'}
+            </Text>
+            <View className="mt-1 flex-row items-center">
+              <DetailIcon name="phone" size={13} color="#315C50" />
+              <Text className="ml-1.5 text-xs font-medium text-slate-600">{order.customer.phone || 'Phone not provided'}</Text>
+            </View>
+          </View>
+        </View>
         <DetailField label="Email" value={order.customer.email || '—'} />
         <DetailField label="Address" value={address || '—'} />
       </DetailSection>
 
-      <DetailSection title={`Products (${order.items.length})`}>
+      <DetailSection
+        title={`Products (${order.items.length})`}
+        subtitle="Items in this order"
+        icon="products"
+      >
         {order.items.length ? order.items.map((item, index) => {
           const quantity = getNumber(item.quantity);
           const unitPrice = item.price ?? (quantity > 0 ? getNumber(item.total_price) / quantity : 0);
@@ -593,41 +629,58 @@ function TakeOrderDetails({
             item.variant_size,
             weight == null || weight === '' ? undefined : `${String(weight)} g`,
           ]
-            .filter(value => typeof value === 'string' && value.trim())
-            .join(' · ');
+            .flatMap(value => typeof value === 'string' && value.trim() ? [value.trim()] : []);
           const imageUrl = getProductImageUrl(item);
 
           return (
             <View
               key={`${item.product_id || 'item'}-${index}`}
-              className="flex-row gap-3 border-b border-slate-100 py-3 last:border-b-0"
+              className="rounded-2xl border border-[#EEE8D9] bg-white p-3 shadow-xs"
             >
-              <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-xl border border-amber-100 bg-amber-50">
-                {imageUrl ? (
-                  <Image
-                    source={{ uri: imageUrl }}
-                    className="h-full w-full"
-                    resizeMode="cover"
-                    accessibilityLabel={`${item.product_name || 'Product'} image`}
-                  />
-                ) : (
-                  <Text className="text-xl font-black text-amber-800">
-                    {(item.product_name || 'P').slice(0, 1)}
+              <View className="flex-row gap-3">
+                <View className="h-[76px] w-[76px] items-center justify-center overflow-hidden rounded-2xl border border-amber-100 bg-amber-50">
+                  {imageUrl ? (
+                    <Image
+                      source={{ uri: imageUrl }}
+                      className="h-full w-full"
+                      resizeMode="cover"
+                      accessibilityLabel={`${item.product_name || 'Product'} image`}
+                    />
+                  ) : (
+                    <Text className="text-2xl font-black text-amber-800">
+                      {(item.product_name || 'P').slice(0, 1)}
+                    </Text>
+                  )}
+                </View>
+                <View className="min-w-0 flex-1 justify-center">
+                  <Text className="text-sm font-extrabold text-slate-900" numberOfLines={2}>
+                    {item.product_name || 'Product'}
                   </Text>
-                )}
+                  {item.product_id != null ? (
+                    <Text className="mt-0.5 text-[10px] font-medium text-slate-400">Product ID: {item.product_id}</Text>
+                  ) : null}
+                  {options.length ? (
+                    <View className="mt-2 flex-row flex-wrap gap-1.5">
+                      {options.map(option => (
+                        <View key={option} className="rounded-full border border-amber-100 bg-amber-50 px-2 py-1">
+                          <Text className="text-[9px] font-semibold text-amber-900">{option}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
               </View>
-              <View className="min-w-0 flex-1">
-                <Text className="text-xs font-extrabold text-slate-800">{item.product_name || 'Product'}</Text>
-                {item.product_id != null ? (
-                  <Text className="mt-0.5 text-[10px] text-slate-400">Product ID: {item.product_id}</Text>
-                ) : null}
-                {options ? (
-                  <Text className="mt-1 text-[10px] leading-4 text-slate-500">{options}</Text>
-                ) : null}
-                <Text className="mt-1 text-[10px] text-slate-500">
-                  Qty {quantity} · Unit {formatCurrency(unitPrice)}
-                </Text>
-                <Text className="mt-1 text-xs font-extrabold text-slate-900">{formatCurrency(lineTotal)}</Text>
+              <View className="mt-3 flex-row items-end justify-between border-t border-slate-100 pt-2.5">
+                <View>
+                  <Text className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Quantity · Unit price</Text>
+                  <Text className="mt-0.5 text-[11px] font-semibold text-slate-700">
+                    {quantity} × {formatCurrency(unitPrice)}
+                  </Text>
+                </View>
+                <View className="items-end">
+                  <Text className="text-[9px] font-bold uppercase tracking-wide text-slate-400">Line total</Text>
+                  <Text className="mt-0.5 text-sm font-black text-primary">{formatCurrency(lineTotal)}</Text>
+                </View>
               </View>
             </View>
           );
@@ -636,19 +689,33 @@ function TakeOrderDetails({
         )}
       </DetailSection>
 
-      <DetailSection title="Order summary">
+      <DetailSection
+        title="Order summary"
+        subtitle="Payment breakdown"
+        icon="summary"
+      >
         <MoneyRow label="Subtotal" value={order.sub_total ?? order.total_amount} />
         <MoneyRow label="GST" value={order.gst_amount} />
         <MoneyRow label={discountLabel} value={order.discount_amount} negative />
         <MoneyRow label="Advance received" value={order.advance_amount} />
         <MoneyRow label="Paid to date" value={paidToDate} />
-        <MoneyRow label="Balance due" value={balanceDue} />
-        <View className="mt-2 border-t border-emerald-100 pt-3">
-          <MoneyRow label="Order total" value={order.total_amount} emphasized />
+        <View className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2.5">
+          <MoneyRow label="Balance due" value={balanceDue} emphasized />
+        </View>
+        <View className="mt-1 flex-row items-center justify-between rounded-2xl bg-primary px-4 py-3.5">
+          <View>
+            <Text className="text-[9px] font-extrabold uppercase tracking-[1.5px] text-emerald-100">Order total</Text>
+            <Text className="mt-0.5 text-[10px] font-medium text-emerald-100">Including applicable charges</Text>
+          </View>
+          <Text className="text-lg font-black text-accent-light">{formatCurrency(order.total_amount)}</Text>
         </View>
       </DetailSection>
 
-      <DetailSection title="Order reference">
+      <DetailSection
+        title="Order reference"
+        subtitle="Order record"
+        icon="reference"
+      >
         <DetailField label="Order ID" value={order.order_no || String(order.id)} />
         <DetailField label="Created" value={formatDate(order.created_at)} />
         <DetailField label="GST" value={getNumber(order.gst_amount) > 0 ? 'Applied' : 'Not applied'} />
@@ -657,20 +724,74 @@ function TakeOrderDetails({
   );
 }
 
-function DetailSection({ title, children }: { title: string; children: ReactNode }) {
+function DetailSection({
+  title,
+  subtitle,
+  icon,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  icon: DetailIconName;
+  children: ReactNode;
+}) {
   return (
-    <View className="gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-      <Text className="mb-1 text-sm font-extrabold text-slate-900">{title}</Text>
+    <View className="gap-3 rounded-[24px] border border-[#E8D39D] bg-[#FFFDF8] p-4 shadow-sm">
+      <View className="flex-row items-center">
+        <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl border border-[#DCECD7] bg-[#EAF5E8]">
+          <DetailIcon name={icon} />
+        </View>
+        <View className="flex-1">
+          <Text className="text-sm font-extrabold text-[#064A36]">{title}</Text>
+          <Text className="mt-0.5 text-[9px] font-bold uppercase tracking-[1.2px] text-slate-400">{subtitle}</Text>
+        </View>
+      </View>
       {children}
     </View>
   );
 }
 
+function DetailIcon({
+  name,
+  size = 19,
+  color = '#064A36',
+}: {
+  name: DetailIconName;
+  size?: number;
+  color?: string;
+}) {
+  const paths: Record<DetailIconName, string[]> = {
+    calendar: ['M8 2v4', 'M16 2v4', 'M3 10h18', 'M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2Z'],
+    chevron: ['m6 9 6 6 6-6'],
+    customer: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z'],
+    edit: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z'],
+    phone: ['M3 5a2 2 0 0 1 2-2h3l2 5-2 1a16 16 0 0 0 7 7l1-2 5 2v3a2 2 0 0 1-2 2A19 19 0 0 1 3 5Z'],
+    products: ['m21 8-9 5-9-5', 'm3 8 9-5 9 5v10l-9 5-9-5V8Z', 'M12 13v10'],
+    reference: ['M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', 'M14 2v6h6', 'M8 13h8', 'M8 17h8'],
+    summary: ['M3 7h18v13H3z', 'M3 10h18', 'M7 15h4', 'M7 4h10'],
+  };
+
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      {paths[name].map(path => (
+        <Path
+          key={path}
+          d={path}
+          stroke={color}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+    </Svg>
+  );
+}
+
 function DetailField({ label, value }: { label: string; value: string }) {
   return (
-    <View className="flex-row items-start justify-between gap-4 border-t border-slate-100 py-2 first:border-t-0">
-      <Text className="w-20 text-xs text-slate-500">{label}</Text>
-      <Text className="flex-1 text-right text-xs font-semibold text-slate-800">{value}</Text>
+    <View className="flex-row items-start justify-between gap-4 rounded-xl border border-slate-100 bg-white px-3 py-2.5">
+      <Text className="w-20 text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</Text>
+      <Text className="flex-1 text-right text-xs font-semibold leading-5 text-slate-800">{value}</Text>
     </View>
   );
 }
