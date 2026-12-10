@@ -109,6 +109,10 @@ function App() {
   const [newCategoryId, setNewCategoryId] = useState('CAT001');
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editingGoldRateSet, setEditingGoldRateSet] = useState<CurrentRateSet | null>(null);
+  const [rateFormVersion, setRateFormVersion] = useState(0);
+  const [rateScreenRefreshKey, setRateScreenRefreshKey] = useState(0);
+  const [metalTypesReturnRoute, setMetalTypesReturnRoute] = useState<AdminRoute>('more');
+  const [openMetalTypeAddRequested, setOpenMetalTypeAddRequested] = useState(false);
   const [isBillingFormOpen, setIsBillingFormOpen] = useState(false);
   const [isLoanFormOpen, setIsLoanFormOpen] = useState(false);
   const [isLoanCustomerCreateRequested, setIsLoanCustomerCreateRequested] = useState(false);
@@ -422,17 +426,32 @@ function App() {
                     />
                   )
               : route === 'metalTypes'
-                ? <MetalType onBack={() => navigateAdmin('more')} />
+                ? (
+                  <MetalType
+                    onBack={() => navigateAdmin(metalTypesReturnRoute)}
+                    openAddOnMount={openMetalTypeAddRequested}
+                    onAddOpened={() => setOpenMetalTypeAddRequested(false)}
+                    onMetalCreated={metalTypesReturnRoute === 'addGoldrate'
+                      ? () => {
+                        setRateFormVersion(version => version + 1);
+                        navigateAdmin('addGoldrate');
+                      }
+                      : undefined}
+                  />
+                )
                 : route === 'dailyGoldRates'
                   ? (
                     <AllGoldRate
                       onBack={() => navigateAdmin('more')}
+                      refreshKey={rateScreenRefreshKey}
                       onAddRate={() => {
                         setEditingGoldRateSet(null);
+                        setRateFormVersion(version => version + 1);
                         navigateAdmin('addGoldrate');
                       }}
                       onEditRate={rateSet => {
                         setEditingGoldRateSet(rateSet);
+                        setRateFormVersion(version => version + 1);
                         navigateAdmin('addGoldrate');
                       }}
                     />
@@ -440,14 +459,20 @@ function App() {
                   : route === 'addGoldrate'
                     ? (
                       <AddGoldrate
-                        key={editingGoldRateSet?.updated_at ?? 'new-rate-set'}
+                        key={`${rateFormVersion}-${editingGoldRateSet?.updated_at ?? editingGoldRateSet?.id ?? 'new-rate-set'}`}
                         initialRateSet={editingGoldRateSet ?? undefined}
+                        onAddMetalType={() => {
+                          setMetalTypesReturnRoute('addGoldrate');
+                          setOpenMetalTypeAddRequested(true);
+                          navigateAdmin('metalTypes');
+                        }}
                         onCancel={() => {
                           setEditingGoldRateSet(null);
                           navigateAdmin('dailyGoldRates');
                         }}
                         onSaved={() => {
                           setEditingGoldRateSet(null);
+                          setRateScreenRefreshKey(key => key + 1);
                           navigateAdmin('dailyGoldRates');
                         }}
                       />

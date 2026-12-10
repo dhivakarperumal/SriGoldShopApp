@@ -16,7 +16,7 @@ import { getProductImageUrl } from '../../utils/productImage';
 
 export type MetalFormData = {
   name: string;
-  purity: string;
+  purityOptions: { purity: string; price: string }[];
   description: string;
   imagePath: string;
   status: string;
@@ -34,7 +34,17 @@ type Props = {
   editing: boolean;
   saving: boolean;
   selectedImage: MetalImageSelection | null;
-  onChange: (field: keyof MetalFormData, value: string) => void;
+  purityInput: string;
+  purityPriceInput: string;
+  onChange: (
+    field: 'name' | 'description' | 'imagePath' | 'status',
+    value: string,
+  ) => void;
+  onPurityInputChange: (value: string) => void;
+  onPurityPriceInputChange: (value: string) => void;
+  onAddPurity: () => void;
+  onRemovePurity: (index: number) => void;
+  onPurityPriceChange: (index: number, value: string) => void;
   onSelectImage: () => void;
   onTakeImage: () => void;
   onRemoveImage: () => void;
@@ -42,22 +52,19 @@ type Props = {
   onSave: () => void;
 };
 
-const COMMON_PURITY_PRESETS = [
-  '24K (99.9%)',
-  '22K (91.6%)',
-  '18K (75.0%)',
-  '14K (58.5%)',
-  '999 Fine',
-  '925 Silver',
-  'PT950',
-];
-
 function AddMetaltype({
   form,
   editing,
   saving,
   selectedImage,
+  purityInput,
+  purityPriceInput,
   onChange,
+  onPurityInputChange,
+  onPurityPriceInputChange,
+  onAddPurity,
+  onRemovePurity,
+  onPurityPriceChange,
   onSelectImage,
   onTakeImage,
   onRemoveImage,
@@ -67,29 +74,6 @@ function AddMetaltype({
   const imagePreview =
     selectedImage?.uri ||
     (form.imagePath ? getProductImageUrl({ image: form.imagePath }) : undefined);
-
-  const togglePurityPreset = (preset: string) => {
-    const currentList = form.purity
-      .split(',')
-      .map(p => p.trim())
-      .filter(Boolean);
-
-    let updatedList: string[];
-    if (currentList.includes(preset)) {
-      updatedList = currentList.filter(p => p !== preset);
-    } else {
-      updatedList = [...currentList, preset];
-    }
-    onChange('purity', updatedList.join(', '));
-  };
-
-  const isPresetSelected = (preset: string) => {
-    const currentList = form.purity
-      .split(',')
-      .map(p => p.trim())
-      .filter(Boolean);
-    return currentList.includes(preset);
-  };
 
   return (
     <View className="flex-1 bg-primary">
@@ -177,52 +161,83 @@ function AddMetaltype({
               <View>
                 <View className="mb-1.5 flex-row items-center justify-between">
                   <Text className="text-[10px] font-bold uppercase tracking-wide text-muted">
-                    Purity Grades
+                    Purity and starting price
                   </Text>
-                  <Text className="text-[10px] text-slate-400">Comma separated</Text>
+                  <Text className="text-[10px] text-slate-400">
+                    {form.purityOptions.length}/50
+                  </Text>
                 </View>
-                <TextInput
-                  value={form.purity}
-                  onChangeText={value => onChange('purity', value)}
-                  placeholder="e.g. 24K, 22K (916), 18K"
-                  placeholderTextColor="#94A3B8"
-                  maxLength={200}
-                  className="rounded-xl border border-border bg-surface px-3.5 py-3 text-sm text-slate-800"
-                  accessibilityLabel="Purity"
-                />
-
-                {/* Quick Purity Preset Chips */}
-                <View className="mt-2.5">
-                  <Text className="mb-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Quick Preset Suggestions
-                  </Text>
-                  <View className="flex-row flex-wrap gap-1.5">
-                    {COMMON_PURITY_PRESETS.map(preset => {
-                      const selected = isPresetSelected(preset);
-                      return (
-                        <Pressable
-                          key={preset}
-                          onPress={() => togglePurityPreset(preset)}
-                          className={`rounded-lg border px-2.5 py-1.5 active:opacity-80 ${
-                            selected
-                              ? 'border-emerald-600 bg-emerald-50'
-                              : 'border-slate-200 bg-slate-50'
-                          }`}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Toggle purity ${preset}`}
-                        >
-                          <Text
-                            className={`text-xs font-semibold ${
-                              selected ? 'text-emerald-800' : 'text-slate-600'
-                            }`}
-                          >
-                            {selected ? `✓ ${preset}` : `+ ${preset}`}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                <View className="gap-2">
+                  <TextInput
+                    value={purityInput}
+                    onChangeText={onPurityInputChange}
+                    placeholder="e.g. 22K (916)"
+                    placeholderTextColor="#94A3B8"
+                    maxLength={50}
+                    className="rounded-xl border border-border bg-surface px-3.5 py-3 text-sm text-slate-800"
+                    accessibilityLabel="Purity grade"
+                  />
+                  <View className="flex-row gap-2">
+                    <TextInput
+                      value={purityPriceInput}
+                      onChangeText={onPurityPriceInputChange}
+                      placeholder={form.name.trim().toLowerCase() === 'diamond'
+                        ? 'Optional starting price / carat'
+                        : 'Optional starting price / gram'}
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                      className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-3 text-sm text-slate-800"
+                      accessibilityLabel="Optional starting price per gram or carat"
+                    />
+                    <Pressable
+                      onPress={onAddPurity}
+                      disabled={!purityInput.trim() || form.purityOptions.length >= 50}
+                      className={`items-center justify-center rounded-xl bg-primary px-4 ${
+                        !purityInput.trim() || form.purityOptions.length >= 50 ? 'opacity-50' : ''
+                      }`}
+                      accessibilityRole="button"
+                      accessibilityLabel="Add purity"
+                    >
+                      <Text className="text-xs font-bold text-white">Add</Text>
+                    </Pressable>
                   </View>
                 </View>
+                <Text className="mt-1 text-[10px] text-slate-500">
+                  Add each purity separately. Starting prices are optional.
+                </Text>
+                {form.purityOptions.length > 0 ? (
+                  <View className="mt-3 gap-2">
+                    {form.purityOptions.map(({ purity, price }, index) => (
+                      <View
+                        key={`${purity}-${index}`}
+                        className="flex-row items-center gap-2 rounded-xl bg-amber-50 p-2.5"
+                      >
+                        <Text className="flex-1 text-xs font-semibold text-amber-900">
+                          {purity}
+                        </Text>
+                        <Text className="text-[10px] font-semibold text-amber-800">
+                          ₹ / {form.name.trim().toLowerCase() === 'diamond' ? 'ct' : 'g'}
+                        </Text>
+                        <TextInput
+                          value={price}
+                          onChangeText={value => onPurityPriceChange(index, value)}
+                          keyboardType="decimal-pad"
+                          placeholder="—"
+                          className="w-20 rounded-lg border border-amber-200 bg-white px-2 py-2 text-xs text-slate-800"
+                          accessibilityLabel={`${purity} starting price`}
+                        />
+                        <Pressable
+                          onPress={() => onRemovePurity(index)}
+                          className="h-8 w-8 items-center justify-center rounded-lg"
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove ${purity} purity`}
+                        >
+                          <Text className="text-base font-bold text-rose-600">×</Text>
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
               </View>
 
               {/* Description */}

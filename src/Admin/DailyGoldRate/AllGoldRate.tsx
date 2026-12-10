@@ -22,6 +22,10 @@ export type GoldRate = {
 };
 
 export type CurrentRateSet = {
+  id?: string | number;
+  batch_id?: string;
+  status?: 'Draft' | 'Active' | 'Archived' | string;
+  version?: number;
   rates: GoldRate[];
   rate_date?: string;
   effective_from?: string;
@@ -37,9 +41,24 @@ type Props = {
   onBack: () => void;
   onAddRate: () => void;
   onEditRate: (rateSet: CurrentRateSet) => void;
+  refreshKey?: number;
 };
 
-const METAL_ORDER = ['Gold', 'Silver', 'Platinum', 'Diamond'];
+const HISTORY_PAGE_SIZE = 10;
+
+type RateHistoryEntry = {
+  id: string | number;
+  metal_type: string;
+  purity: string;
+  rate_unit?: string;
+  previous_rate?: number | string | null;
+  new_rate?: number | string | null;
+  action: string;
+  changed_at: string;
+  changed_by?: number | string;
+  updated_by_name?: string;
+  reason: string;
+};
 const GOLD_PURITY_LABELS: Record<string, string> = {
   '999': '24K (999)',
   '24K': '24K (999)',
@@ -99,6 +118,12 @@ const formatDate = (value?: string) => {
       });
 };
 
+const formatDateTime = (value?: string) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('en-IN');
+};
+
 const formatAmount = (value?: number | string) => {
   const amount = Number(value);
   return Number.isFinite(amount)
@@ -106,11 +131,18 @@ const formatAmount = (value?: number | string) => {
     : 'Not set';
 };
 
-function AllGoldRate({ onBack, onAddRate, onEditRate }: Props) {
+function AllGoldRate({ onBack, onAddRate, onEditRate, refreshKey = 0 }: Props) {
   const [current, setCurrent] = useState<CurrentRateSet | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [batches, setBatches] = useState<CurrentRateSet[]>([]);
+  const [history, setHistory] = useState<RateHistoryEntry[]>([]);
+  const [historyError, setHistoryError] = useState('');
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [batchPage, setBatchPage] = useState(1);
+  const [changePage, setChangePage] = useState(1);
   const addButtonPulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -159,7 +191,42 @@ function AllGoldRate({ onBack, onAddRate, onEditRate }: Props) {
 
   useEffect(() => {
     fetchCurrentRates();
-  }, [fetchCurrentRates]);
+  }, [fetchCurrentRates, refreshKey]);
+
+  const fetchHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    setHistoryError('');
+    try {
+      const { data } = await api.get('/gold-rates/history');
+      setBatches(Array.isArray(data?.batches) ? data.batches : []);
+      setHistory(Array.isArray(data?.history) ? data.history : []);
+    } catch (error) {
+      console.error('Failed to load gold rate history:', error);
+      setHistoryError(getErrorMessage(error, 'Could not load rate history.'));
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory, refreshKey]);
+
+  const batchPageCount = Math.max(1, Math.ceil(batches.length / HISTORY_PAGE_SIZE));
+  const changePageCount = Math.max(1, Math.ceil(history.length / HISTORY_PAGE_SIZE));
+  const visibleBatchPage = Math.min(batchPage, batchPageCount);
+  const visibleChangePage = Math.min(changePage, changePageCount);
+  const visibleBatches = batches.slice(
+    (visibleBatchPage - 1) * HISTORY_PAGE_SIZE,
+    visibleBatchPage * HISTORY_PAGE_SIZE,
+  );
+  const visibleHistory = history.slice(
+    (visibleChangePage - 1) * HISTORY_PAGE_SIZE,
+    visibleChangePage * HISTORY_PAGE_SIZE,
+  );
+  const activeRateBatch = current
+    ? batches.find(batch => batch.batch_id === current.batch_id || batch.id === current.id)
+    : undefined;
 
   return (
     <View className="flex-1 bg-primary">
@@ -221,7 +288,7 @@ function AllGoldRate({ onBack, onAddRate, onEditRate }: Props) {
               {current && !isLoading ? (
                 <Pressable
                   className="flex-row items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 py-2 active:bg-white/20"
-                  onPress={() => onEditRate(current)}
+                  onPress={() => onEditRate(activeRateBatch ?? current)}
                   accessibilityRole="button"
                   accessibilityLabel="Edit current rate set"
                 >
@@ -280,11 +347,17 @@ function AllGoldRate({ onBack, onAddRate, onEditRate }: Props) {
             </View>
           ) : current?.rates.length ? (
             <>
-              {METAL_ORDER.map(metal => {
-                const metalRates = current.rates
-                  .filter(rate => rate.metal_type.toLowerCase() === metal.toLowerCase())
-                  .sort(metal.toLowerCase() === 'gold' ? compareGoldPurity : () => 0);
-                if (!metalRates.length) return null;
+              {Array.from(
+                current.rates.reduce((groups, rate) => {
+                  const group = groups.get(rate.metal_type) ?? [];
+                  group.push(rate);
+                  groups.set(rate.metal_type, group);
+                  return groups;
+                }, new Map<string, GoldRate[]>()),
+              ).map(([metal, unsortedRates]) => {
+                const metalRates = metal.toLowerCase() === 'gold'
+                  ? [...unsortedRates].sort(compareGoldPurity)
+                  : unsortedRates;
                 return (
                   <View
                     key={metal}
@@ -377,7 +450,178 @@ function AllGoldRate({ onBack, onAddRate, onEditRate }: Props) {
             </Pressable>
           </View>
         </View>
+
+        <View className="px-4 pb-4">
+          <Pressable
+            onPress={() => setHistoryOpen(open => !open)}
+            className="flex-row items-center justify-between rounded-xl border border-slate-200 bg-surface px-4 py-3"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: historyOpen }}
+          >
+            <View>
+              <Text className="text-sm font-extrabold text-slate-900">
+                {historyOpen ? 'Hide Rate History' : 'View Rate History'}
+              </Text>
+              <Text className="mt-0.5 text-[10px] text-slate-500">
+                Rate sets and audited changes
+              </Text>
+            </View>
+            <Text className="text-xl font-bold text-primary">{historyOpen ? '−' : '+'}</Text>
+          </Pressable>
+        </View>
+
+        {historyOpen ? (
+          <ScrollView
+            className="max-h-[45%] border-t border-slate-200 bg-background"
+            contentContainerClassName="gap-4 px-4 py-4"
+          >
+            {historyLoading ? (
+              <View className="gap-3">
+                {[0, 1, 2].map(index => (
+                  <View key={index} className="gap-3 rounded-2xl border border-slate-200 bg-surface p-4">
+                    <AdminSkeleton className="h-4 w-1/2 rounded" />
+                    <AdminSkeleton className="h-3 w-2/3 rounded" />
+                    <AdminSkeleton className="h-10 w-full rounded-xl" />
+                  </View>
+                ))}
+              </View>
+            ) : historyError ? (
+              <View className="rounded-xl border border-rose-200 bg-rose-50 p-4">
+                <Text className="text-sm font-semibold text-rose-800">{historyError}</Text>
+                <Pressable
+                  onPress={fetchHistory}
+                  className="mt-3 self-start rounded-lg bg-primary px-4 py-2"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-xs font-bold text-white">Try Again</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <View className="gap-3">
+                  <Text className="text-base font-extrabold text-slate-900">Rate Sets</Text>
+                  {visibleBatches.map(batch => (
+                    <View key={batch.batch_id || batch.id} className="gap-3 rounded-2xl border border-slate-200 bg-surface p-4">
+                      <View className="flex-row items-start justify-between gap-3">
+                        <View className="flex-1">
+                          <Text className="text-sm font-extrabold text-slate-900">
+                            {formatDate(batch.rate_date)} · effective {formatDateTime(batch.effective_from)}
+                          </Text>
+                          <Text className="mt-1 text-xs text-slate-500">
+                            Updated by {batch.updated_by_name || `Admin ${batch.updated_by ?? '—'}`}
+                          </Text>
+                          <Text className="mt-0.5 text-xs text-slate-500">
+                            Last updated {formatDateTime(batch.updated_at)}
+                          </Text>
+                        </View>
+                        <Text className={`rounded-full px-3 py-1 text-[10px] font-bold ${
+                          batch.status === 'Active'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : batch.status === 'Draft'
+                              ? 'bg-amber-50 text-amber-800'
+                              : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {batch.status || 'Unknown'}
+                        </Text>
+                      </View>
+                      {batch.status === 'Draft' || batch.status === 'Active' ? (
+                        <Pressable
+                          onPress={() => onEditRate(batch)}
+                          className="self-start rounded-lg bg-emerald-50 px-3 py-2"
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit ${batch.status?.toLowerCase()} rate set`}
+                        >
+                          <Text className="text-xs font-bold text-primary-dark">
+                            {batch.status === 'Draft' ? 'Edit Draft' : 'Edit Rates'}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  ))}
+                  {!batches.length ? (
+                    <Text className="rounded-xl border border-slate-200 bg-surface p-4 text-center text-xs text-slate-500">
+                      No rate sets found.
+                    </Text>
+                  ) : null}
+                  <HistoryPagination
+                    page={visibleBatchPage}
+                    pageCount={batchPageCount}
+                    onPageChange={setBatchPage}
+                  />
+                </View>
+
+                <View className="gap-3 border-t border-slate-200 pt-4">
+                  <Text className="text-base font-extrabold text-slate-900">Changes</Text>
+                  {visibleHistory.map(item => (
+                    <View key={item.id} className="gap-2 rounded-2xl border border-slate-200 bg-surface p-4">
+                      <Text className="text-xs font-bold text-slate-700">
+                        {item.metal_type} {item.purity} · {item.rate_unit === 'carat' ? 'ct' : 'g'}
+                      </Text>
+                      <Text className="text-[10px] text-slate-500">{formatDateTime(item.changed_at)}</Text>
+                      <View className="flex-row flex-wrap gap-3">
+                        <Text className="text-xs text-slate-600">
+                          Previous: {item.previous_rate == null ? '—' : formatAmount(item.previous_rate)}
+                        </Text>
+                        <Text className="text-xs font-bold text-slate-800">
+                          New: {item.new_rate == null ? '—' : formatAmount(item.new_rate)}
+                        </Text>
+                      </View>
+                      <Text className="text-xs text-slate-600">{item.action} · {item.reason}</Text>
+                      <Text className="text-[10px] text-slate-500">
+                        By {item.updated_by_name || `Admin ${item.changed_by ?? '—'}`}
+                      </Text>
+                    </View>
+                  ))}
+                  {!history.length ? (
+                    <Text className="rounded-xl border border-slate-200 bg-surface p-4 text-center text-xs text-slate-500">
+                      No rate changes have been recorded.
+                    </Text>
+                  ) : null}
+                  <HistoryPagination
+                    page={visibleChangePage}
+                    pageCount={changePageCount}
+                    onPageChange={setChangePage}
+                  />
+                </View>
+              </>
+            )}
+          </ScrollView>
+        ) : null}
       </SafeAreaView>
+    </View>
+  );
+}
+
+function HistoryPagination({
+  page,
+  pageCount,
+  onPageChange,
+}: {
+  page: number;
+  pageCount: number;
+  onPageChange: (page: number) => void;
+}) {
+  return (
+    <View className="flex-row items-center justify-between">
+      <Pressable
+        onPress={() => onPageChange(page - 1)}
+        disabled={page <= 1}
+        className="rounded-lg border border-slate-200 bg-surface px-3 py-2 disabled:opacity-40"
+        accessibilityRole="button"
+        accessibilityLabel="Previous history page"
+      >
+        <Text className="text-xs font-bold text-slate-700">Previous</Text>
+      </Pressable>
+      <Text className="text-xs font-bold text-slate-600">Page {page} of {pageCount}</Text>
+      <Pressable
+        onPress={() => onPageChange(page + 1)}
+        disabled={page >= pageCount}
+        className="rounded-lg border border-slate-200 bg-surface px-3 py-2 disabled:opacity-40"
+        accessibilityRole="button"
+        accessibilityLabel="Next history page"
+      >
+        <Text className="text-xs font-bold text-slate-700">Next</Text>
+      </Pressable>
     </View>
   );
 }

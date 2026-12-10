@@ -32,16 +32,26 @@ import AdminStatCard from '../Components/AdminStatCard';
 
 type Metal = {
   id: string | number;
+  metal_code?: string;
   name: string;
   purity?: string | string[];
+  purity_options?: string | { purity?: unknown; price?: unknown }[] | null;
   description?: string;
   image?: string | null;
   status?: string;
 };
 
+type PurityOption = { purity: string; price: string };
+type MetalTypeProps = {
+  onBack: () => void;
+  openAddOnMount?: boolean;
+  onAddOpened?: () => void;
+  onMetalCreated?: () => void;
+};
+
 const EMPTY_FORM: MetalFormData = {
   name: '',
-  purity: '',
+  purityOptions: [],
   description: '',
   imagePath: '',
   status: 'Active',
@@ -55,15 +65,46 @@ const getErrorMessage = (error: unknown, fallback: string): string =>
     ? error.message
     : fallback;
 
-function purityLabels(purity: Metal['purity']): string[] {
-  if (Array.isArray(purity)) {
-    return purity.map(value => value.trim()).filter(Boolean);
+function purityOptionsFor(metal: Metal): PurityOption[] {
+  let options = metal.purity_options;
+  if (typeof options === 'string') {
+    try {
+      options = JSON.parse(options) as Metal['purity_options'];
+    } catch (error) {
+      console.error(`Could not read purity prices for ${metal.name}:`, error);
+      options = null;
+    }
   }
-  if (typeof purity !== 'string' || !purity.trim()) return [];
-  return purity.split(',').map(value => value.trim()).filter(Boolean);
+  if (Array.isArray(options) && options.length) {
+    return options.map(option => ({
+      purity: String(option?.purity ?? ''),
+      price: option?.price == null ? '' : String(option.price),
+    }));
+  }
+  const legacyPurity = Array.isArray(metal.purity)
+    ? metal.purity.join(',')
+    : metal.purity || '';
+  return legacyPurity
+    .split(',')
+    .map(purity => purity.trim())
+    .filter(Boolean)
+    .map(purity => ({ purity, price: '' }));
 }
 
-function MetalType({ onBack }: { onBack: () => void }) {
+function puritySummary(metal: Metal): string {
+  const priceUnit = metal.name.trim().toLowerCase() === 'diamond' ? 'ct' : 'g';
+  return purityOptionsFor(metal)
+    .map(({ purity, price }) => purity && price !== '' ? `${purity} · ₹${price}/${priceUnit}` : purity)
+    .filter(Boolean)
+    .join(', ');
+}
+
+function MetalType({
+  onBack,
+  openAddOnMount = false,
+  onAddOpened,
+  onMetalCreated,
+}: MetalTypeProps) {
   const [metals, setMetals] = useState<Metal[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Active' | 'Inactive'>('All');
@@ -73,6 +114,8 @@ function MetalType({ onBack }: { onBack: () => void }) {
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [editingMetal, setEditingMetal] = useState<Metal | null>(null);
   const [form, setForm] = useState<MetalFormData>(EMPTY_FORM);
+  const [purityInput, setPurityInput] = useState('');
+  const [purityPriceInput, setPurityPriceInput] = useState('');
   const [selectedImage, setSelectedImage] = useState<MetalImageSelection | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const addButtonPulse = useRef(new Animated.Value(0)).current;
@@ -125,7 +168,7 @@ function MetalType({ onBack }: { onBack: () => void }) {
     return metals.filter(metal => {
       const matchesSearch =
         !query ||
-        `${metal.name} ${metal.status ?? ''} ${metal.description ?? ''} ${purityLabels(metal.purity).join(' ')}`
+        `${metal.name} ${metal.metal_code ?? ''} ${metal.status ?? ''} ${metal.description ?? ''} ${puritySummary(metal)}`
           .toLowerCase()
           .includes(query);
       const matchesStatus = statusFilter === 'All' || (metal.status || 'Active') === statusFilter;
@@ -139,19 +182,29 @@ function MetalType({ onBack }: { onBack: () => void }) {
   const openAddModal = () => {
     setEditingMetal(null);
     setForm(EMPTY_FORM);
+    setPurityInput('');
+    setPurityPriceInput('');
     setSelectedImage(null);
     setIsFormVisible(true);
   };
+
+  useEffect(() => {
+    if (!openAddOnMount) return;
+    openAddModal();
+    onAddOpened?.();
+  }, [openAddOnMount, onAddOpened]);
 
   const openEditModal = (metal: Metal) => {
     setEditingMetal(metal);
     setForm({
       name: metal.name || '',
-      purity: Array.isArray(metal.purity) ? metal.purity.join(', ') : metal.purity || '',
+      purityOptions: purityOptionsFor(metal),
       description: metal.description || '',
       imagePath: metal.image || '',
       status: metal.status || 'Active',
     });
+    setPurityInput('');
+    setPurityPriceInput('');
     setSelectedImage(null);
     setIsFormVisible(true);
   };
@@ -161,7 +214,47 @@ function MetalType({ onBack }: { onBack: () => void }) {
     setIsFormVisible(false);
     setEditingMetal(null);
     setForm(EMPTY_FORM);
+    setPurityInput('');
+    setPurityPriceInput('');
     setSelectedImage(null);
+  };
+
+  const addPurity = () => {
+    const purity = purityInput.trim();
+    if (!purity) return;
+    if (form.purityOptions.some(option => option.purity.toLowerCase() === purity.toLowerCase())) {
+      Alert.alert('Duplicate purity', 'This purity has already been added.');
+      return;
+    }
+    const combinedPurities = [
+      ...form.purityOptions.map(option => option.purity),
+      purity,
+    ].join(', ');
+    if (combinedPurities.length > 50) {
+      Alert.alert('Purity limit reached', 'Combined purity values must be 50 characters or fewer.');
+      return;
+    }
+    if (form.purityOptions.length >= 50) {
+      Alert.alert('Purity limit reached', 'A metal can have at most 50 purity options.');
+      return;
+    }
+    if (
+      purityPriceInput.trim() &&
+      (!Number.isFinite(Number(purityPriceInput)) || Number(purityPriceInput) < 0)
+    ) {
+      Alert.alert('Invalid price', 'Enter a non-negative starting price.');
+      return;
+    }
+
+    setForm(current => ({
+      ...current,
+      purityOptions: [
+        ...current.purityOptions,
+        { purity, price: purityPriceInput.trim() },
+      ],
+    }));
+    setPurityInput('');
+    setPurityPriceInput('');
   };
 
   const setMetalImage = (asset: Asset | undefined) => {
@@ -229,15 +322,26 @@ function MetalType({ onBack }: { onBack: () => void }) {
   };
 
   const saveMetal = async () => {
-    const payload: Omit<Metal, 'id'> = {
+    const payload = {
       name: form.name.trim(),
-      purity: form.purity.trim(),
+      purity: form.purityOptions.map(({ purity }) => purity.trim()).join(', '),
+      purityOptions: form.purityOptions.map(({ purity, price }) => ({
+        purity: purity.trim(),
+        price: price.trim(),
+      })),
       description: form.description.trim(),
       image: form.imagePath || null,
       status: form.status,
     };
     if (!payload.name) {
       Alert.alert('Metal name required', 'Enter a metal name.');
+      return;
+    }
+    const invalidPrice = payload.purityOptions.find(({ price }) =>
+      price && (!Number.isFinite(Number(price)) || Number(price) < 0),
+    );
+    if (invalidPrice) {
+      Alert.alert('Invalid price', `Enter a non-negative starting price for ${invalidPrice.purity}.`);
       return;
     }
 
@@ -272,10 +376,13 @@ function MetalType({ onBack }: { onBack: () => void }) {
         const { data } = await api.post('/metals', payload);
         setMetals(current => [data, ...current]);
         Alert.alert('Metal added', 'Metal was added successfully.');
+        onMetalCreated?.();
       }
       setIsFormVisible(false);
       setEditingMetal(null);
       setForm(EMPTY_FORM);
+      setPurityInput('');
+      setPurityPriceInput('');
       setSelectedImage(null);
     } catch (error) {
       console.error('Failed to save metal:', error);
@@ -312,8 +419,27 @@ function MetalType({ onBack }: { onBack: () => void }) {
         editing={Boolean(editingMetal)}
         saving={isSaving}
         selectedImage={selectedImage}
-        onChange={(field, value) =>
-          setForm(current => ({ ...current, [field]: value }))
+        purityInput={purityInput}
+        purityPriceInput={purityPriceInput}
+        onChange={(field, value) => {
+          setForm(current => ({ ...current, [field]: value }));
+        }}
+        onPurityInputChange={setPurityInput}
+        onPurityPriceInputChange={setPurityPriceInput}
+        onAddPurity={addPurity}
+        onRemovePurity={index =>
+          setForm(current => ({
+            ...current,
+            purityOptions: current.purityOptions.filter((_, optionIndex) => optionIndex !== index),
+          }))
+        }
+        onPurityPriceChange={(index, value) =>
+          setForm(current => ({
+            ...current,
+            purityOptions: current.purityOptions.map((option, optionIndex) =>
+              optionIndex === index ? { ...option, price: value } : option,
+            ),
+          }))
         }
         onSelectImage={selectImage}
         onTakeImage={takeImage}
@@ -448,7 +574,8 @@ function MetalType({ onBack }: { onBack: () => void }) {
           <View className="gap-3">
             {filteredMetals.map((metal, index) => {
               const isInactive = metal.status === 'Inactive';
-              const purities = purityLabels(metal.purity);
+              const purities = purityOptionsFor(metal);
+              const priceUnit = metal.name.trim().toLowerCase() === 'diamond' ? 'ct' : 'g';
               const imageUrl = metal.image ? getProductImageUrl({ image: metal.image }) : undefined;
               return (
                 <View
@@ -470,9 +597,15 @@ function MetalType({ onBack }: { onBack: () => void }) {
                       )}
                       <View className="min-w-0 flex-1">
                         <Text className="text-base font-bold text-slate-900">{metal.name}</Text>
-                        <Text className="mt-0.5 text-[11px] font-medium text-slate-400">
-                          Metal type
-                        </Text>
+                        {metal.metal_code ? (
+                          <Text className="mt-0.5 text-[11px] font-medium text-slate-400">
+                            {metal.metal_code}
+                          </Text>
+                        ) : (
+                          <Text className="mt-0.5 text-[11px] font-medium text-slate-400">
+                            Metal type
+                          </Text>
+                        )}
                       </View>
                     </View>
                     <View
@@ -496,9 +629,14 @@ function MetalType({ onBack }: { onBack: () => void }) {
                     </Text>
                     {purities.length ? (
                       <View className="mt-2 flex-row flex-wrap gap-2">
-                        {purities.map(purity => (
-                          <View key={purity} className="rounded-lg bg-amber-50 px-3 py-1.5">
-                            <Text className="text-xs font-semibold text-amber-900">{purity}</Text>
+                        {purities.map(({ purity, price }, purityIndex) => (
+                          <View
+                            key={`${purity}-${purityIndex}`}
+                            className="rounded-lg bg-amber-50 px-3 py-1.5"
+                          >
+                            <Text className="text-xs font-semibold text-amber-900">
+                              {purity}{price ? ` · ₹${price}/${priceUnit}` : ''}
+                            </Text>
                           </View>
                         ))}
                       </View>
