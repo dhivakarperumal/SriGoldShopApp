@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,6 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import AdminSkeleton from '../Components/AdminSkeleton';
@@ -170,6 +173,7 @@ function Dealers({ onBack, onAddDealer }: Props) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<(typeof FILTERS)[number]>('All');
+  const [isStatusPickerVisible, setIsStatusPickerVisible] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -362,65 +366,45 @@ function Dealers({ onBack, onAddDealer }: Props) {
           </View>
         )}
 
-        <View className="gap-3 rounded-2xl border border-[#e8d8b3] bg-white p-4 shadow-sm">
-          <View>
-            <Text className="text-sm font-extrabold text-slate-900">Find a dealer</Text>
-            <Text className="mt-0.5 text-[10px] text-slate-500">Search records or filter by status</Text>
-          </View>
-          <View className="flex-row items-center rounded-xl border border-slate-200 bg-[#fffdf8] px-3">
-            <Text className="mr-2 text-base text-[#80601e]">⌕</Text>
-            <TextInput
-              value={search}
-              onChangeText={value => {
+        <View className="flex-row items-center rounded-xl border border-border bg-surface px-3">
+          <Text className="mr-2 text-base text-[#80601e]">⌕</Text>
+          <TextInput
+            value={search}
+            onChangeText={value => {
+              setPage(1);
+              setSearch(value);
+            }}
+            placeholder="Dealer, code, contact, or phone"
+            placeholderTextColor="#94A3B8"
+            autoCapitalize="none"
+            className="min-h-11 flex-1 text-sm text-slate-800"
+            accessibilityLabel="Search dealers"
+          />
+          {search ? (
+            <Pressable
+              onPress={() => {
                 setPage(1);
-                setSearch(value);
+                setSearch('');
               }}
-              placeholder="Dealer, code, contact, or phone"
-              placeholderTextColor="#94A3B8"
-              autoCapitalize="none"
-              className="h-11 flex-1 text-sm text-slate-800"
-              accessibilityLabel="Search dealers"
-            />
-            {search ? (
-              <Pressable
-                onPress={() => {
-                  setPage(1);
-                  setSearch('');
-                }}
-                className="px-1"
-                accessibilityRole="button"
-                accessibilityLabel="Clear dealer search"
-              >
-                <Text className="text-base text-slate-400">×</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <View className="flex-row items-center justify-between">
-            <Text className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Status</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row gap-2">
-              {FILTERS.map(filter => {
-                const selected = status === filter;
-                return (
-                  <Pressable
-                    key={filter}
-                    onPress={() => {
-                      setPage(1);
-                      setStatus(filter);
-                    }}
-                    className={`rounded-full border px-3.5 py-2 ${
-                      selected ? 'border-primary bg-primary' : 'border-slate-200 bg-white'
-                    }`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={`Filter dealers ${filter}`}
-                  >
-                    <Text className={`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>{filter}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
+              className="px-1"
+              accessibilityRole="button"
+              accessibilityLabel="Clear dealer search"
+            >
+              <Text className="text-base text-slate-400">×</Text>
+            </Pressable>
+          ) : null}
         </View>
+        <Pressable
+          onPress={() => setIsStatusPickerVisible(true)}
+          className="min-h-12 flex-row items-center justify-between rounded-xl border border-border bg-surface px-3"
+          accessibilityRole="button"
+          accessibilityLabel={`Status filter: ${status === 'All' ? 'All statuses' : status}`}
+        >
+          <Text className="flex-1 text-xs font-semibold text-slate-800" numberOfLines={1}>
+            {status === 'All' ? 'All statuses' : status}
+          </Text>
+          <Text className="ml-2 text-sm text-slate-500">⌄</Text>
+        </Pressable>
 
         {error ? (
           <View className="rounded-2xl border border-rose-200 bg-rose-50 p-4">
@@ -510,6 +494,43 @@ function Dealers({ onBack, onAddDealer }: Props) {
         onChange={updateForm}
         onSave={saveDealer}
       />
+      <Modal
+        visible={isStatusPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsStatusPickerVisible(false)}
+      >
+        <DealerModalBackdrop onClose={() => setIsStatusPickerVisible(false)}>
+          <Text className="text-lg font-bold text-slate-900">Filter by status</Text>
+          <Text className="mt-1 text-xs text-muted">Choose which dealer records to show.</Text>
+          <View className="mt-4">
+            {FILTERS.map(option => {
+              const isSelected = status === option;
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => {
+                    setPage(1);
+                    setStatus(option);
+                    setIsStatusPickerVisible(false);
+                  }}
+                  className={`mb-2 flex-row items-center justify-between rounded-xl border px-4 py-3 ${
+                    isSelected ? 'border-primary bg-primary/10' : 'border-border bg-surface'
+                  }`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={`Filter dealers ${option}`}
+                >
+                  <Text className={`text-sm font-semibold ${isSelected ? 'text-primary-dark' : 'text-slate-700'}`}>
+                    {option === 'All' ? 'All statuses' : option}
+                  </Text>
+                  {isSelected ? <Text className="font-bold text-primary">✓</Text> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </DealerModalBackdrop>
+      </Modal>
     </View>
   );
 }
@@ -593,86 +614,141 @@ function DealerFormModal({
   const statusOptions = ['Active', 'Inactive', 'On Hold'] as const;
   const metalOptions = ['Gold', 'Silver'] as const;
   const purities = form.opening_metal_type === 'Gold' ? PURITIES : ['999'];
+  const [isCategoryPickerOpen, setIsCategoryPickerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!visible) setIsCategoryPickerOpen(false);
+  }, [visible]);
+
+  const selectedCategory = categories.find(category => String(category.id) === form.category_id);
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View className="flex-1 bg-background">
-        <View className="flex-row items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
-          <View>
-            <Text className="text-lg font-extrabold text-slate-900">{isEditing ? 'Edit dealer' : 'Register dealer'}</Text>
-            <Text className="text-xs text-slate-500">Dealer contact and account details</Text>
+      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom', 'left', 'right']}>
+          <View className="flex-row items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+            <View>
+              <Text className="text-lg font-extrabold text-slate-900">{isEditing ? 'Edit dealer' : 'Register dealer'}</Text>
+              <Text className="text-xs text-slate-500">Dealer contact and account details</Text>
+            </View>
+            <Pressable onPress={onClose} disabled={isSaving} className="rounded-lg bg-slate-100 px-3 py-2" accessibilityRole="button" accessibilityLabel="Close dealer form">
+              <Text className="text-xs font-bold text-slate-700">Close</Text>
+            </Pressable>
           </View>
-          <Pressable onPress={onClose} disabled={isSaving} className="rounded-lg bg-slate-100 px-3 py-2" accessibilityRole="button" accessibilityLabel="Close dealer form">
-            <Text className="text-xs font-bold text-slate-700">Close</Text>
-          </Pressable>
-        </View>
-        <ScrollView contentContainerClassName="gap-4 px-4 py-4 pb-8" keyboardShouldPersistTaps="handled">
-          <FormSection title="Dealer details">
-            <FormInput label="Dealer / firm name *" value={form.name} onChangeText={value => onChange('name', value)} />
-            <Text className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Category *</Text>
-            {categories.length ? (
-              <ChoiceRow values={categories.map(category => [String(category.id), category.name] as const)} selected={form.category_id} onSelect={value => onChange('category_id', value)} />
-            ) : <Text className="text-xs text-rose-700">No active dealer categories are available.</Text>}
-            <FormInput label="Contact person *" value={form.contact_person} onChangeText={value => onChange('contact_person', value)} />
-            <FormInput label="Phone *" value={form.phone} onChangeText={value => onChange('phone', value)} keyboardType="phone-pad" />
-            <FormInput label="Alternate phone" value={form.alternate_phone} onChangeText={value => onChange('alternate_phone', value)} keyboardType="phone-pad" />
-            <FormInput label="Email" value={form.email} onChangeText={value => onChange('email', value)} keyboardType="email-address" autoCapitalize="none" />
-            <FormInput label="GSTIN" value={form.gstin} onChangeText={value => onChange('gstin', value.toUpperCase())} autoCapitalize="characters" />
-            <FormInput label="PAN" value={form.pan} onChangeText={value => onChange('pan', value.toUpperCase())} autoCapitalize="characters" />
-            <ChoiceRow values={statusOptions.map(value => [value, value] as const)} selected={form.status} onSelect={value => onChange('status', value)} />
-          </FormSection>
-
-          {!isEditing ? (
-            <FormSection title="Opening balances">
-              <FormInput label="Opening balance (₹)" value={form.opening_balance} onChangeText={value => onChange('opening_balance', value)} keyboardType="decimal-pad" />
-              <ChoiceRow
-                values={[['payable', 'Payable'], ['receivable', 'Receivable']] as const}
-                selected={form.opening_balance_side}
-                onSelect={value => onChange('opening_balance_side', value)}
-              />
-              <Text className="text-xs text-slate-500">Optional opening metal balance. Financial and metal balances are tracked separately.</Text>
-              <ChoiceRow values={metalOptions.map(value => [value, value] as const)} selected={form.opening_metal_type} onSelect={value => onChange('opening_metal_type', value)} />
-              <ChoiceRow values={purities.map(value => [value, value] as const)} selected={form.opening_metal_purity} onSelect={value => onChange('opening_metal_purity', value)} />
-              <FormInput label="Opening metal weight (g)" value={form.opening_metal_weight} onChangeText={value => onChange('opening_metal_weight', value)} keyboardType="decimal-pad" />
+          <ScrollView contentContainerClassName="gap-4 px-4 py-4 pb-8" keyboardShouldPersistTaps="handled">
+            <FormSection title="Dealer details">
+              <FormInput label="Dealer / firm name *" value={form.name} onChangeText={value => onChange('name', value)} />
+              <View>
+                <Text className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">Category *</Text>
+                {categories.length ? (
+                  <>
+                    <Pressable
+                      onPress={() => setIsCategoryPickerOpen(open => !open)}
+                      className="min-h-12 flex-row items-center justify-between rounded-xl border border-border bg-surface px-3"
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: isCategoryPickerOpen }}
+                      accessibilityLabel={`Dealer category: ${selectedCategory?.name ?? 'Select a category'}`}
+                    >
+                      <Text className={`flex-1 text-sm ${selectedCategory ? 'text-slate-800' : 'text-slate-400'}`} numberOfLines={1}>
+                        {selectedCategory?.name ?? 'Select a category'}
+                      </Text>
+                      <Text className="ml-2 text-sm text-slate-500">{isCategoryPickerOpen ? '⌃' : '⌄'}</Text>
+                    </Pressable>
+                    {isCategoryPickerOpen ? (
+                      <ScrollView
+                        className="mt-2 max-h-52 rounded-xl border border-border bg-surface p-2"
+                        nestedScrollEnabled
+                        keyboardShouldPersistTaps="handled"
+                      >
+                        {categories.map(category => {
+                          const categoryId = String(category.id);
+                          const isSelected = form.category_id === categoryId;
+                          return (
+                            <Pressable
+                              key={categoryId}
+                              onPress={() => {
+                                onChange('category_id', categoryId);
+                                setIsCategoryPickerOpen(false);
+                              }}
+                              className={`mb-1 flex-row items-center justify-between rounded-lg border px-3 py-3 ${
+                                isSelected ? 'border-primary bg-primary/10' : 'border-border bg-surface'
+                              }`}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: isSelected }}
+                            >
+                              <Text className={`text-sm font-semibold ${isSelected ? 'text-primary-dark' : 'text-slate-700'}`}>
+                                {category.name}
+                              </Text>
+                              {isSelected ? <Text className="font-bold text-primary">✓</Text> : null}
+                            </Pressable>
+                          );
+                        })}
+                      </ScrollView>
+                    ) : null}
+                  </>
+                ) : <Text className="text-xs text-rose-700">No active dealer categories are available.</Text>}
+              </View>
+              <FormInput label="Contact person *" value={form.contact_person} onChangeText={value => onChange('contact_person', value)} />
+              <FormInput label="Phone *" value={form.phone} onChangeText={value => onChange('phone', value)} keyboardType="phone-pad" />
+              <FormInput label="Alternate phone" value={form.alternate_phone} onChangeText={value => onChange('alternate_phone', value)} keyboardType="phone-pad" />
+              <FormInput label="Email" value={form.email} onChangeText={value => onChange('email', value)} keyboardType="email-address" autoCapitalize="none" />
+              <FormInput label="GSTIN" value={form.gstin} onChangeText={value => onChange('gstin', value.toUpperCase())} autoCapitalize="characters" />
+              <FormInput label="PAN" value={form.pan} onChangeText={value => onChange('pan', value.toUpperCase())} autoCapitalize="characters" />
+              <ChoiceRow values={statusOptions.map(value => [value, value] as const)} selected={form.status} onSelect={value => onChange('status', value)} />
             </FormSection>
-          ) : null}
 
-          <FormSection title="Business and banking">
-            <FormInput label="Credit limit (₹)" value={form.credit_limit} onChangeText={value => onChange('credit_limit', value)} keyboardType="decimal-pad" />
-            <FormInput label="Payment terms (days)" value={form.payment_terms_days} onChangeText={value => onChange('payment_terms_days', value)} keyboardType="number-pad" />
-            <FormInput label="Bank name" value={form.bank_name} onChangeText={value => onChange('bank_name', value)} />
-            <FormInput label="Account holder" value={form.bank_account_name} onChangeText={value => onChange('bank_account_name', value)} />
-            <FormInput label="Account number" value={form.bank_account_number} onChangeText={value => onChange('bank_account_number', value)} keyboardType="number-pad" />
-            <FormInput label="IFSC" value={form.bank_ifsc} onChangeText={value => onChange('bank_ifsc', value.toUpperCase())} autoCapitalize="characters" />
-          </FormSection>
+            {!isEditing ? (
+              <FormSection title="Opening balances">
+                <FormInput label="Opening balance (₹)" value={form.opening_balance} onChangeText={value => onChange('opening_balance', value)} keyboardType="decimal-pad" />
+                <ChoiceRow
+                  values={[['payable', 'Payable'], ['receivable', 'Receivable']] as const}
+                  selected={form.opening_balance_side}
+                  onSelect={value => onChange('opening_balance_side', value)}
+                />
+                <Text className="text-xs text-slate-500">Optional opening metal balance. Financial and metal balances are tracked separately.</Text>
+                <ChoiceRow values={metalOptions.map(value => [value, value] as const)} selected={form.opening_metal_type} onSelect={value => onChange('opening_metal_type', value)} />
+                <ChoiceRow values={purities.map(value => [value, value] as const)} selected={form.opening_metal_purity} onSelect={value => onChange('opening_metal_purity', value)} />
+                <FormInput label="Opening metal weight (g)" value={form.opening_metal_weight} onChangeText={value => onChange('opening_metal_weight', value)} keyboardType="decimal-pad" />
+              </FormSection>
+            ) : null}
 
-          <FormSection title="Billing address">
-            <FormInput label="Address" value={form.billing_address_line1} onChangeText={value => onChange('billing_address_line1', value)} />
-            <FormInput label="City" value={form.billing_city} onChangeText={value => onChange('billing_city', value)} />
-            <FormInput label="State" value={form.billing_state} onChangeText={value => onChange('billing_state', value)} />
-            <FormInput label="Pincode" value={form.billing_pincode} onChangeText={value => onChange('billing_pincode', value)} keyboardType="number-pad" />
-          </FormSection>
+            <FormSection title="Business and banking">
+              <FormInput label="Credit limit (₹)" value={form.credit_limit} onChangeText={value => onChange('credit_limit', value)} keyboardType="decimal-pad" />
+              <FormInput label="Payment terms (days)" value={form.payment_terms_days} onChangeText={value => onChange('payment_terms_days', value)} keyboardType="number-pad" />
+              <FormInput label="Bank name" value={form.bank_name} onChangeText={value => onChange('bank_name', value)} />
+              <FormInput label="Account holder" value={form.bank_account_name} onChangeText={value => onChange('bank_account_name', value)} />
+              <FormInput label="Account number" value={form.bank_account_number} onChangeText={value => onChange('bank_account_number', value)} keyboardType="number-pad" />
+              <FormInput label="IFSC" value={form.bank_ifsc} onChangeText={value => onChange('bank_ifsc', value.toUpperCase())} autoCapitalize="characters" />
+            </FormSection>
 
-          <FormSection title="Shipping address">
-            <FormInput label="Address" value={form.shipping_address_line1} onChangeText={value => onChange('shipping_address_line1', value)} />
-            <FormInput label="City" value={form.shipping_city} onChangeText={value => onChange('shipping_city', value)} />
-            <FormInput label="State" value={form.shipping_state} onChangeText={value => onChange('shipping_state', value)} />
-            <FormInput label="Pincode" value={form.shipping_pincode} onChangeText={value => onChange('shipping_pincode', value)} keyboardType="number-pad" />
-          </FormSection>
+            <FormSection title="Billing address">
+              <FormInput label="Address" value={form.billing_address_line1} onChangeText={value => onChange('billing_address_line1', value)} />
+              <FormInput label="City" value={form.billing_city} onChangeText={value => onChange('billing_city', value)} />
+              <FormInput label="State" value={form.billing_state} onChangeText={value => onChange('billing_state', value)} />
+              <FormInput label="Pincode" value={form.billing_pincode} onChangeText={value => onChange('billing_pincode', value)} keyboardType="number-pad" />
+            </FormSection>
 
-          <FormSection title="Notes">
-            <FormInput label="Account notes" value={form.notes} onChangeText={value => onChange('notes', value)} multiline />
-          </FormSection>
+            <FormSection title="Shipping address">
+              <FormInput label="Address" value={form.shipping_address_line1} onChangeText={value => onChange('shipping_address_line1', value)} />
+              <FormInput label="City" value={form.shipping_city} onChangeText={value => onChange('shipping_city', value)} />
+              <FormInput label="State" value={form.shipping_state} onChangeText={value => onChange('shipping_state', value)} />
+              <FormInput label="Pincode" value={form.shipping_pincode} onChangeText={value => onChange('shipping_pincode', value)} keyboardType="number-pad" />
+            </FormSection>
 
-          <View className="flex-row gap-3">
-            <Pressable onPress={onClose} disabled={isSaving} className="flex-1 items-center rounded-xl border border-slate-200 bg-white py-3" accessibilityRole="button">
+            <FormSection title="Notes">
+              <FormInput label="Account notes" value={form.notes} onChangeText={value => onChange('notes', value)} multiline />
+            </FormSection>
+          </ScrollView>
+          <View className="flex-row items-center gap-3 border-t border-border bg-surface px-4 py-3.5 shadow-sm">
+            <Pressable onPress={onClose} disabled={isSaving} className="flex-1 items-center justify-center rounded-xl border border-border bg-slate-100 py-3.5" accessibilityRole="button">
               <Text className="text-sm font-bold text-slate-700">Close</Text>
             </Pressable>
-            <Pressable onPress={onSave} disabled={isSaving || categories.length === 0} className="flex-1 items-center rounded-xl bg-primary py-3 disabled:opacity-50" accessibilityRole="button" accessibilityLabel={isEditing ? 'Save dealer profile' : 'Create dealer'}>
+            <Pressable onPress={onSave} disabled={isSaving || categories.length === 0} className="flex-[2] items-center justify-center rounded-xl bg-primary py-3.5 disabled:opacity-50" accessibilityRole="button" accessibilityLabel={isEditing ? 'Save dealer profile' : 'Create dealer'}>
               {isSaving ? <ActivityIndicator color="#FFFFFF" /> : <Text className="text-sm font-bold text-white">{isEditing ? 'Save profile' : 'Create dealer'}</Text>}
             </Pressable>
           </View>
-        </ScrollView>
-      </View>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -682,6 +758,20 @@ function FormSection({ title, children }: { title: string; children: ReactNode }
     <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
       <Text className="text-sm font-extrabold text-slate-900">{title}</Text>
       {children}
+    </View>
+  );
+}
+
+function DealerModalBackdrop({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  return (
+    <View className="flex-1 justify-center bg-slate-950/50 px-5">
+      <Pressable
+        className="absolute inset-0"
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Close dialog"
+      />
+      <View className="rounded-2xl bg-surface p-5">{children}</View>
     </View>
   );
 }
