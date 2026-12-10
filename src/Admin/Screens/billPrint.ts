@@ -113,10 +113,17 @@ export function createBillPrintHtml(
     bill.total_amount == null
       ? Math.max(0, subtotal - discount - exchangeCredit + gst)
       : getNumber(bill.total_amount);
+  const paidAmount =
+    bill.paid_amount == null ? total : getNumber(bill.paid_amount);
+  const balanceDue =
+    bill.balance_due == null
+      ? Math.max(0, total - paidAmount)
+      : getNumber(bill.balance_due);
   const paymentType =
     String(bill.payment_type ?? '').toUpperCase() === 'EXCHANGE_GOLD'
       ? 'Exchange Gold'
       : 'Full Payment';
+  const paymentMethod = getText(bill, 'payment_method') || 'Not specified';
   const logoUrl = resolveLogoUrl(settings.logoUrl, apiBaseUrl);
   const invoiceNumber =
     getText(bill, 'invoice_no', 'invoice_number') || `BILL-${bill.id ?? 'NEW'}`;
@@ -130,11 +137,7 @@ export function createBillPrintHtml(
       const netWeight =
         savedNetWeight ??
         (weight !== undefined
-          ? Math.max(
-              0,
-              getNumber(weight) -
-                getNumber(stoneWeight ?? savedWastageWeight),
-            )
+          ? Math.max(0, getNumber(weight) - getNumber(stoneWeight))
           : undefined);
       const wastage = getFirstValue(product, 'wastage', 'wastage_percentage');
       const wastageText =
@@ -176,11 +179,14 @@ export function createBillPrintHtml(
         getNumber(product.price ?? product.offer_price) * quantity;
       return `<tr>
         <td>${index + 1}</td>
-        <td>${escapeHtml(getText(product, 'product_name', 'name'))}${quantity > 1 ? ` × ${quantity}` : ''}</td>
+        <td>${escapeHtml(getText(product, 'product_name', 'name'))}</td>
+        <td>${quantity}</td>
         <td>${escapeHtml(getText(product, 'category')) || '—'}</td>
+        <td>${escapeHtml(getText(product, 'metal_type', 'metal')) || '—'}</td>
         <td>${escapeHtml(getText(product, 'purity')) || '—'}</td>
         <td>${makingChargeText}</td>
         <td>${formatWeight(weight, weightUnit)}</td>
+        <td>${formatWeight(stoneWeight, weightUnit)}</td>
         <td>${wastageText}</td>
         <td>${formatWeight(netWeight, weightUnit)}</td>
         <td>${rateValue !== undefined ? `${formatCurrency(rate)} / ${escapeHtml(rateUnit)}` : '—'}</td>
@@ -198,10 +204,13 @@ export function createBillPrintHtml(
       return `<tr class="exchange">
         <td>${products.length + index + 1}</td>
         <td>${escapeHtml(getText(exchange, 'product_name', 'metal_type') || 'Exchange item')}</td>
+        <td>1</td>
         <td>${escapeHtml(getText(exchange, 'category')) || '—'}</td>
+        <td>${escapeHtml(getText(exchange, 'metal_type')) || '—'}</td>
         <td>${escapeHtml(getText(exchange, 'purity')) || '—'}</td>
         <td>—</td>
         <td>${weight ? `${weight.toFixed(3)} g` : '—'}</td>
+        <td>—</td>
         <td>${wastage ? `${wastage.toFixed(3)} g` : '—'}</td>
         <td>${netWeight ? `${netWeight.toFixed(3)} g` : '—'}</td>
         <td>${rate ? `${formatCurrency(rate)} / ${escapeHtml(rateUnit)}` : '—'}</td>
@@ -215,7 +224,7 @@ export function createBillPrintHtml(
   const extraTotals = [
     discount ? `<div><span>Discount</span><strong>−${formatCurrency(discount)}</strong></div>` : '',
     exchangeCredit
-      ? `<div><span>Exchange credit</span><strong>−${formatCurrency(exchangeCredit)}</strong></div>`
+      ? `<div><span>Exchange Amount</span><strong>−${formatCurrency(exchangeCredit)}</strong></div>`
       : '',
   ].join('');
 
@@ -233,11 +242,12 @@ export function createBillPrintHtml(
   .right { text-align: right; }
   h2 { margin: 15px 0 6px; font-size: 11px; }
   .customer { padding-bottom: 10px; line-height: 1.6; }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8px; }
-  th { padding: 7px 3px; border-bottom: 1px solid #cbd5e1; text-align: left; text-transform: uppercase; }
-  td { padding: 8px 3px; border-bottom: 1px solid #e2e8f0; vertical-align: top; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7px; }
+  th { padding: 6px 2px; border-bottom: 1px solid #cbd5e1; text-align: left; text-transform: uppercase; }
+  td { padding: 7px 2px; border-bottom: 1px solid #e2e8f0; vertical-align: top; overflow-wrap: anywhere; }
   th:first-child, td:first-child { width: 4%; }
-  th:nth-child(2), td:nth-child(2) { width: 16%; }
+  th:nth-child(2), td:nth-child(2) { width: 14%; }
+  th:nth-child(3), td:nth-child(3) { width: 4%; text-align: center; }
   .amount { text-align: right; white-space: nowrap; }
   .exchange td { color: #7c2d12; }
   .totals { width: 48%; margin: 14px 0 0 auto; font-size: 9px; }
@@ -258,7 +268,7 @@ export function createBillPrintHtml(
   </header>
   <section class="invoice-meta">
     <div>Invoice No: <strong>${escapeHtml(invoiceNumber)}</strong></div>
-    <div class="right">Date: ${escapeHtml(formatDate(bill.created_at))}<br />Payment: ${escapeHtml(paymentType)}</div>
+    <div class="right">Date: ${escapeHtml(formatDate(bill.created_at))}<br />Payment Type: ${escapeHtml(paymentType)}<br />Payment Method: ${escapeHtml(paymentMethod)}</div>
   </section>
   <h2>Customer</h2>
   <div class="customer">
@@ -269,14 +279,17 @@ export function createBillPrintHtml(
   </div>
   <h2>Items</h2>
   <table><thead><tr>
-    <th>S.No.</th><th>Item</th><th>Category</th><th>Purity</th><th>Making charge</th>
-    <th>Weight</th><th>Wastage</th><th>Net weight</th><th>Rate</th><th class="amount">Amount</th>
+    <th>S.No.</th><th>Item</th><th>Qty</th><th>Category</th><th>Metal</th><th>Purity</th>
+    <th>Making charge</th><th>Gross weight</th><th>Stone weight</th><th>Wastage</th>
+    <th>Net weight</th><th>Rate</th><th class="amount">Amount</th>
   </tr></thead><tbody>${itemRows}</tbody></table>
   <section class="totals">
     <div><span>Sub-Total</span><strong>${formatCurrency(subtotal)}</strong></div>
     ${extraTotals}
     <div><span>GST</span><strong>${formatCurrency(gst)}</strong></div>
     <div class="grand-total"><span>Total</span><strong>${formatCurrency(total)}</strong></div>
+    <div><span>Paid</span><strong>${formatCurrency(paidAmount)}</strong></div>
+    <div><span>Balance Due</span><strong>${formatCurrency(balanceDue)}</strong></div>
   </section>
   ${settings.footerMessage ? `<footer class="footer">${escapeHtml(settings.footerMessage)}</footer>` : ''}
 </body></html>`;
