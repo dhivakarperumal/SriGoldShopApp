@@ -185,7 +185,7 @@ function CodeSettings({ onBack }: { onBack: () => void }) {
           <Text className="text-xl font-black text-white">Code Generation</Text>
           <Text className="text-xs leading-5 text-white/75">
             Set the shop prefix, type codes, separators, and sequence length used for new records.
-            Billing invoices use the shop name, date, and a continuous sequence.
+            Each record type, including billing, uses the same configurable code format.
           </Text>
         </View>
 
@@ -267,25 +267,6 @@ function CodeSettings({ onBack }: { onBack: () => void }) {
             <View className="gap-3">
               <Text className="px-1 text-base font-extrabold text-slate-900">Record code formats</Text>
               {CODE_TYPES.map(({ key, label }) => {
-                if (key === 'billing') {
-                  return (
-                    <View
-                      key={key}
-                      className="gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-                    >
-                      <Text className="text-sm font-extrabold text-slate-900">{label}</Text>
-                      <Text className="text-xs leading-5 text-slate-500">
-                        Fixed format: shop name, date, and continuous sequence.
-                      </Text>
-                      <View className="rounded-xl bg-emerald-50 px-3 py-3">
-                        <Text className="font-mono text-sm font-bold text-emerald-900">
-                          Shop-YYYYMMDD-001
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                }
-
                 const config = settings.codes[key];
                 const requestedDigits = Number(config.digits) || 3;
                 const digits = requestedDigits >= 1 && requestedDigits <= 8 ? requestedDigits : 3;
