@@ -6,6 +6,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -182,6 +183,28 @@ const isRenewalEligible = (loan: Loan, allLoans: Loan[]) =>
   getNumber(loan.outstanding_principal ?? loan.principal_amount) > 0 &&
   !hasRenewal(loan, allLoans);
 
+const matchesLoanListFilter = (
+  loan: Loan,
+  filter: LoanListFilter,
+  loans: Loan[],
+  today: Date,
+): boolean => {
+  switch (filter) {
+    case 'All Loans':
+      return true;
+    case 'Overdue Loans':
+      return isOverdueActiveLoan(loan, today);
+    case 'Loan Renewal':
+      return isRenewalEligible(loan, loans);
+    case 'Gold Release':
+      return isAwaitingGoldRelease(loan);
+    case 'Complete Loan':
+      return String(loan.loan_status || '').toLowerCase() === 'completed';
+    default:
+      return getDisplayStatus(loan).toLowerCase() === filter.toLowerCase();
+  }
+};
+
 const getErrorMessage = (error: unknown): string => {
   if (typeof error === 'object' && error !== null && 'message' in error) {
     const message = (error as { message?: unknown }).message;
@@ -210,6 +233,7 @@ function Loans({
   const [loans, setLoans] = useState<Loan[]>([]);
   const [search, setSearch] = useState('');
   const [loanListFilter, setLoanListFilter] = useState<LoanListFilter>('All Loans');
+  const [showLoanFilter, setShowLoanFilter] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -276,25 +300,43 @@ function Loans({
           loan.customer_code,
           loan.customer_mobile,
         ].some(value => String(value ?? '').toLowerCase().includes(query));
-      const matchesFilter = (() => {
-        switch (loanListFilter) {
-          case 'All Loans':
-            return true;
-          case 'Overdue Loans':
-            return isOverdueActiveLoan(loan, today);
-          case 'Loan Renewal':
-            return isRenewalEligible(loan, loans);
-          case 'Gold Release':
-            return isAwaitingGoldRelease(loan);
-          case 'Complete Loan':
-            return String(loan.loan_status || '').toLowerCase() === 'completed';
-          default:
-            return getDisplayStatus(loan).toLowerCase() === loanListFilter.toLowerCase();
-        }
-      })();
+      const matchesFilter = matchesLoanListFilter(loan, loanListFilter, loans, today);
       return matchesSearch && matchesFilter;
     });
   }, [loans, loanListFilter, search, today]);
+
+  const loanFilterCounts = useMemo(() => {
+    const counts = new Map<LoanListFilter, number>();
+    LOAN_LIST_FILTERS.forEach(filter => {
+      counts.set(
+        filter,
+        loans.filter(loan => matchesLoanListFilter(loan, filter, loans, today)).length,
+      );
+    });
+    return counts;
+  }, [loans, today]);
+
+  const selectLoanListFilter = (filter: LoanListFilter) => {
+    setShowLoanFilter(false);
+    if (filter === 'Overdue Loans' && onOpenOverdueLoans) {
+      onOpenOverdueLoans();
+      return;
+    }
+    if (filter === 'Loan Renewal' && onOpenLoanRenewal) {
+      onOpenLoanRenewal();
+      return;
+    }
+    if (filter === 'Gold Release' && onOpenGoldRelease) {
+      onOpenGoldRelease();
+      return;
+    }
+    if (filter === 'Complete Loan' && onOpenCompleteLoan) {
+      onOpenCompleteLoan();
+      return;
+    }
+    setLoanListFilter(filter);
+    setCurrentPage(1);
+  };
 
   const totalPages = Math.max(1, Math.ceil(filteredLoans.length / PAGE_SIZE));
   const activePage = Math.min(currentPage, totalPages);
@@ -546,91 +588,35 @@ function Loans({
         ) : null}
 
         <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-          <TextInput
-            className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800"
-            value={search}
-            onChangeText={changeSearch}
-            placeholder="Search loan number, customer, phone..."
-            placeholderTextColor="#94A3B8"
-            autoCapitalize="none"
-            accessibilityLabel="Search loans"
-          />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="flex-row gap-2"
-            nestedScrollEnabled
-            accessibilityLabel="Loan filters"
+          <View className="flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3">
+            <Ionicons name="search-outline" size={18} color="#64748B" />
+            <TextInput
+              className="ml-2 min-h-11 flex-1 text-sm text-slate-800"
+              value={search}
+              onChangeText={changeSearch}
+              placeholder="Search loan number, customer, phone..."
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="none"
+              returnKeyType="search"
+              accessibilityLabel="Search loans"
+            />
+          </View>
+          <Pressable
+            onPress={() => setShowLoanFilter(true)}
+            className="min-h-12 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5"
+            accessibilityRole="button"
+            accessibilityLabel={`Loan filter: ${loanListFilter}`}
           >
-            {LOAN_LIST_FILTERS.map(filter => {
-              const selected = loanListFilter === filter;
-              const count = loans.filter(loan => {
-                switch (filter) {
-                  case 'All Loans':
-                    return true;
-                  case 'Overdue Loans':
-                    return isOverdueActiveLoan(loan, today);
-                  case 'Loan Renewal':
-                    return isRenewalEligible(loan, loans);
-                  case 'Gold Release':
-                    return isAwaitingGoldRelease(loan);
-                  case 'Complete Loan':
-                    return String(loan.loan_status || '').toLowerCase() === 'completed';
-                  default:
-                    return getDisplayStatus(loan).toLowerCase() === filter.toLowerCase();
-                }
-              }).length;
-              return (
-                <Pressable
-                  key={filter}
-                  onPress={() => {
-                    if (filter === 'Overdue Loans' && onOpenOverdueLoans) {
-                      onOpenOverdueLoans();
-                      return;
-                    }
-                    if (filter === 'Loan Renewal' && onOpenLoanRenewal) {
-                      onOpenLoanRenewal();
-                      return;
-                    }
-                    if (filter === 'Gold Release' && onOpenGoldRelease) {
-                      onOpenGoldRelease();
-                      return;
-                    }
-                    if (filter === 'Complete Loan' && onOpenCompleteLoan) {
-                      onOpenCompleteLoan();
-                      return;
-                    }
-                    setLoanListFilter(filter);
-                    setCurrentPage(1);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Loan list filter ${filter}`}
-                  accessibilityHint={`${count} loans`}
-                  accessibilityState={{ selected }}
-                  className={`shrink-0 flex-row items-center rounded-full border px-3 py-2 ${
-                    selected
-                      ? 'border-primary bg-primary'
-                      : 'border-slate-200 bg-slate-50'
-                  }`}
-                >
-                  <Text
-                    className={`text-xs font-bold ${
-                      selected ? 'text-white' : 'text-slate-700'
-                    }`}
-                  >
-                    {filter}
-                  </Text>
-                  <Text
-                    className={`ml-1.5 text-[10px] font-extrabold ${
-                      selected ? 'text-white/80' : 'text-slate-500'
-                    }`}
-                  >
-                    {count}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+            <View className="min-w-0 flex-1">
+              <Text className="text-[9px] font-bold uppercase tracking-wide text-slate-400">
+                Loan filter
+              </Text>
+              <Text className="mt-0.5 text-xs font-semibold text-slate-800" numberOfLines={1}>
+                {loanListFilter} · {loanFilterCounts.get(loanListFilter) ?? 0} loans
+              </Text>
+            </View>
+            <Ionicons name="chevron-down-outline" size={17} color="#64748B" />
+          </Pressable>
         </View>
 
         {error ? (
@@ -854,6 +840,78 @@ function Loans({
           </View>
         ) : null}
       </ScrollView>
+
+      <Modal
+        visible={showLoanFilter}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowLoanFilter(false)}
+      >
+        <View className="flex-1 justify-center bg-slate-950/50 px-5">
+          <Pressable
+            className="absolute inset-0"
+            onPress={() => setShowLoanFilter(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close loan filters"
+          />
+          <View className="max-h-[82%] rounded-2xl bg-white p-5">
+            <View className="mb-3 flex-row items-center justify-between">
+              <View>
+                <Text className="text-base font-extrabold text-slate-900">Select loan filter</Text>
+                <Text className="mt-1 text-[10px] text-slate-500">
+                  Filter loans or open a loan workflow.
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setShowLoanFilter(false)}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+                accessibilityRole="button"
+                accessibilityLabel="Close loan filters"
+              >
+                <Ionicons name="close" size={18} color="#64748B" />
+              </Pressable>
+            </View>
+            <ScrollView className="shrink" nestedScrollEnabled>
+              {LOAN_LIST_FILTERS.map(filter => {
+                const selected = loanListFilter === filter;
+                const count = loanFilterCounts.get(filter) ?? 0;
+                return (
+                  <Pressable
+                    key={filter}
+                    onPress={() => selectLoanListFilter(filter)}
+                    className={`mb-2 flex-row items-center justify-between rounded-xl border px-4 py-3 ${
+                      selected ? 'border-primary bg-primary/10' : 'border-slate-200 bg-white'
+                    }`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Loan list filter ${filter}`}
+                    accessibilityHint={`${count} loans`}
+                    accessibilityState={{ selected }}
+                  >
+                    <Text className={`text-sm font-semibold ${
+                      selected ? 'text-primary-dark' : 'text-slate-700'
+                    }`}>
+                      {filter}
+                    </Text>
+                    <View className="flex-row items-center gap-2">
+                      <View className={`rounded-full px-2.5 py-1 ${
+                        selected ? 'bg-primary' : 'bg-slate-100'
+                      }`}>
+                        <Text className={`text-[10px] font-extrabold ${
+                          selected ? 'text-white' : 'text-slate-600'
+                        }`}>
+                          {count}
+                        </Text>
+                      </View>
+                      {selected ? <Ionicons name="checkmark" size={18} color="#004D40" /> : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
       <View className="absolute bottom-4 right-5 z-20">
         {isFabOpen ? (
           <View className="mb-3 gap-2">
