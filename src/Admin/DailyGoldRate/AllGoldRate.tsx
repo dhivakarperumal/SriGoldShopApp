@@ -307,6 +307,23 @@ function AllGoldRate({ onBack, onAddRate, onEditRate, refreshKey = 0 }: Props) {
             </View>
           </View>
 
+          {!historyOpen ? (
+            <Pressable
+              onPress={() => setHistoryOpen(true)}
+              className="flex-row items-center justify-between rounded-xl border border-[#E8D39D] bg-surface px-4 py-3"
+              accessibilityRole="button"
+              accessibilityState={{ expanded: false }}
+            >
+              <View>
+                <Text className="text-sm font-extrabold text-slate-900">View Rate History</Text>
+                <Text className="mt-0.5 text-[10px] text-slate-500">
+                  Rate sets and audited changes
+                </Text>
+              </View>
+              <Text className="text-xl font-bold text-primary">+</Text>
+            </Pressable>
+          ) : null}
+
           {isLoading ? (
             <View className="gap-3">
               {[0, 1, 2, 3].map(index => (
@@ -419,25 +436,6 @@ function AllGoldRate({ onBack, onAddRate, onEditRate, refreshKey = 0 }: Props) {
             </View>
           )}
         </ScrollView>
-
-        {!historyOpen ? (
-          <View className="px-4 pb-4">
-            <Pressable
-              onPress={() => setHistoryOpen(true)}
-              className="flex-row items-center justify-between rounded-xl border border-slate-200 bg-surface px-4 py-3"
-              accessibilityRole="button"
-              accessibilityState={{ expanded: false }}
-            >
-              <View>
-                <Text className="text-sm font-extrabold text-slate-900">View Rate History</Text>
-                <Text className="mt-0.5 text-[10px] text-slate-500">
-                  Rate sets and audited changes
-                </Text>
-              </View>
-              <Text className="text-xl font-bold text-primary">+</Text>
-            </Pressable>
-          </View>
-        ) : null}
 
         {historyOpen ? (
           <View className="absolute inset-0 z-40 justify-end">
