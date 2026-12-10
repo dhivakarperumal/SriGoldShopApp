@@ -200,6 +200,16 @@ const LOAN_STATUSES = [
   { label: 'Completed', color: '#0F766E' },
 ] as const;
 
+const getLoanStatusPalette = (status: string) => {
+  const normalized = status.trim().toLowerCase();
+  if (normalized.includes('complete')) return { backgroundColor: '#E8F5F0', color: '#0F766E' };
+  if (normalized.includes('overdue')) return { backgroundColor: '#FEF2F2', color: '#B91C1C' };
+  if (normalized.includes('pending')) return { backgroundColor: '#EFF6FF', color: '#1D4ED8' };
+  if (normalized.includes('processing')) return { backgroundColor: '#FFFBEB', color: '#B45309' };
+  if (normalized.includes('active')) return { backgroundColor: '#ECFDF5', color: '#047857' };
+  return { backgroundColor: '#F1F5F9', color: '#475569' };
+};
+
 const QUICK_ACTIONS: {
   label: string;
   subtitle: string;
@@ -419,6 +429,10 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
   const largestRevenue = Math.max(
     1,
     ...revenueTrends.map(item => getNumber(item.revenue)),
+  );
+  const totalRevenueShown = revenueTrends.reduce(
+    (total, item) => total + getNumber(item.revenue),
+    0,
   );
 
   const handleRefresh = () => {
@@ -892,46 +906,66 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
         )}
       </View>
 
-      <View className="mb-5 rounded-2xl border border-slate-100 bg-surface p-4 shadow-sm">
-        <SectionHeading title="Quick actions" subtitle="Common tasks" />
+      <View className="mb-5 overflow-hidden rounded-3xl border border-[#e8d8b3] bg-white p-4 shadow-sm">
+        <SectionHeading title="Quick actions" subtitle="Common tasks" icon="box" />
         <View className="mt-4 flex-row flex-wrap justify-between">
           {QUICK_ACTIONS.map(action => (
             <Pressable
               key={action.label}
               onPress={() => onNavigate?.(action.route)}
-              className="mb-2.5 w-[48%] flex-row items-center rounded-xl border border-slate-100 bg-slate-50 p-3"
+              className="mb-2.5 min-h-[112px] w-[48%] rounded-2xl border border-[#eee2c7] bg-[#fffdf8] p-3"
               accessibilityRole="button"
+              accessibilityLabel={action.label}
             >
-              <View className="mr-2.5 h-9 w-9 items-center justify-center rounded-xl bg-primary">
-                <DashboardIcon name={action.icon} color="#FFFFFF" size={18} />
+              <View className="mb-3 flex-row items-center justify-between">
+                <View className="h-10 w-10 items-center justify-center rounded-xl bg-primary">
+                  <DashboardIcon name={action.icon} color="#f2d58a" size={18} />
+                </View>
+                <View className="h-7 w-7 items-center justify-center rounded-full border border-[#eadfc5] bg-white">
+                  <Text className="text-sm font-bold text-[#80601e]">↗</Text>
+                </View>
               </View>
-              <View className="min-w-0 flex-1">
-                <Text className="text-xs font-bold text-slate-800" numberOfLines={1}>
-                  {action.label}
-                </Text>
-                <Text className="mt-0.5 text-[9px] text-slate-500" numberOfLines={1}>
-                  {action.subtitle}
-                </Text>
-              </View>
+              <Text className="text-xs font-extrabold text-[#064a36]" numberOfLines={1}>
+                {action.label}
+              </Text>
+              <Text className="mt-1 text-[9px] leading-4 text-slate-500" numberOfLines={2}>
+                {action.subtitle}
+              </Text>
             </Pressable>
           ))}
         </View>
       </View>
 
-      <View className="mb-5 rounded-2xl border border-slate-100 bg-surface p-4 shadow-sm">
+      <View className="mb-5 overflow-hidden rounded-3xl border border-[#e8d8b3] bg-white p-4 shadow-sm">
         <SectionHeading
           title="Loan status"
-          subtitle={
-            isLoading && !dashboard
-              ? 'Loading loan status'
-              : `${getNumber(dashboard?.totalLoansCount)} total loans`
-          }
+          subtitle="Portfolio breakdown by status"
+          icon="gold"
         />
-        <View className="mt-4">
+        <View className="mt-4 rounded-2xl bg-[#064a36] p-4">
+          <View className="flex-row items-end justify-between">
+            <View>
+              <Text className="text-[9px] font-extrabold uppercase tracking-[1.5px] text-emerald-100">
+                Total loans
+              </Text>
+              {isLoading && !dashboard ? (
+                <AdminSkeleton className="mt-2 h-7 w-20 rounded" style={DARK_SKELETON_STYLE} />
+              ) : (
+                <Text className="mt-1 text-2xl font-black text-white">
+                  {getNumber(dashboard?.totalLoansCount).toLocaleString('en-IN')}
+                </Text>
+              )}
+            </View>
+            <View className="rounded-xl border border-white/15 bg-white/10 px-3 py-2">
+              <Text className="text-[9px] font-bold text-emerald-50">
+                {totalStatusCount.toLocaleString('en-IN')} tracked
+              </Text>
+            </View>
+          </View>
           {isLoading && !dashboard ? (
-            <AdminSkeleton className="mb-3 h-2.5 w-full rounded-full" />
+            <AdminSkeleton className="mt-4 h-2.5 w-full rounded-full" style={DARK_SKELETON_STYLE} />
           ) : (
-            <View className="mb-3 h-2.5 flex-row overflow-hidden rounded-full bg-slate-100">
+            <View className="mt-4 h-2.5 flex-row overflow-hidden rounded-full bg-white/15">
               {LOAN_STATUSES.map(status => {
                 const count = getNumber(loanStatusCounts[status.label]);
                 const width = totalStatusCount
@@ -946,68 +980,99 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
               })}
             </View>
           )}
-          <View className="flex-row flex-wrap">
-            {LOAN_STATUSES.map(status => (
-              <View key={status.label} className="mb-2 w-1/2 flex-row items-center">
-                <View
-                  className="mr-2 h-2 w-2 rounded-full"
-                  style={{ backgroundColor: status.color }}
-                />
-                <Text className="flex-1 text-xs text-slate-600">{status.label}</Text>
+        </View>
+        <View className="mt-3 flex-row flex-wrap justify-between">
+          {LOAN_STATUSES.map(status => (
+            <View
+              key={status.label}
+              className="mb-2 min-h-[58px] w-[48.5%] flex-row items-center rounded-xl border border-[#f0e7d5] bg-[#fffdf8] px-2.5 py-2"
+            >
+              <View className="mr-2.5 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: status.color }} />
+              <View className="min-w-0 flex-1">
+                <Text className="text-[10px] font-semibold text-slate-600" numberOfLines={1}>
+                  {status.label}
+                </Text>
                 {isLoading && !dashboard ? (
-                  <AdminSkeleton className="mr-3 h-3 w-6 rounded" />
+                  <AdminSkeleton className="mt-1.5 h-3.5 w-10 rounded" />
                 ) : (
-                  <Text className="mr-3 text-xs font-bold text-slate-800">
-                    {getNumber(loanStatusCounts[status.label])}
+                  <Text className="mt-0.5 text-sm font-extrabold text-[#064a36]">
+                    {getNumber(loanStatusCounts[status.label]).toLocaleString('en-IN')}
                   </Text>
                 )}
               </View>
-            ))}
-          </View>
+            </View>
+          ))}
         </View>
       </View>
 
       {revenueTrends.length > 0 || (isLoading && !dashboard) ? (
-        <View className="mb-5 rounded-2xl border border-slate-100 bg-surface p-4 shadow-sm">
-          <SectionHeading title="Collection trend" subtitle="Recent revenue" />
-          {isLoading && !dashboard ? (
-            <View className="mt-5 h-32 flex-row items-end justify-around">
-              {[0, 1, 2, 3, 4, 5].map((item, index) => (
-                <AdminSkeleton
-                  key={item}
-                  className={`mx-1 w-8 rounded-t-md ${
-                    index % 3 === 0 ? 'h-12' : index % 3 === 1 ? 'h-20' : 'h-16'
-                  }`}
-                />
-              ))}
+        <View className="mb-5 overflow-hidden rounded-3xl border border-[#e8d8b3] bg-white p-4 shadow-sm">
+          <SectionHeading title="Collection trend" subtitle="Recent revenue" icon="rupee" />
+          <View className="mt-4 flex-row items-center justify-between rounded-2xl bg-[#064a36] px-4 py-3">
+            <View>
+              <Text className="text-[9px] font-extrabold uppercase tracking-[1.5px] text-emerald-100">
+                Total shown
+              </Text>
+              {isLoading && !dashboard ? (
+                <AdminSkeleton className="mt-2 h-6 w-24 rounded" style={DARK_SKELETON_STYLE} />
+              ) : (
+                <Text className="mt-1 text-lg font-black text-white">
+                  {formatCurrency(totalRevenueShown)}
+                </Text>
+              )}
             </View>
-          ) : (
-            <View className="mt-5 h-32 flex-row items-end justify-around">
-              {revenueTrends.map((item, index) => {
-                const amount = getNumber(item.revenue);
-                const height = Math.max(5, (amount / largestRevenue) * 100);
-                const label = getDisplayName(item, ['label', 'month'], `${index + 1}`);
-                return (
-                  <View key={`${label}-${index}`} className="mx-1 flex-1 items-center">
-                    <View
-                      className="w-full max-w-8 rounded-t-md bg-secondary-light"
-                      style={{ height }}
-                    />
-                    <Text className="mt-2 text-[9px] text-slate-500" numberOfLines={1}>
-                      {label}
-                    </Text>
-                  </View>
-                );
-              })}
+            <View className="rounded-xl border border-white/15 bg-white/10 px-3 py-2">
+              <Text className="text-[9px] font-bold text-emerald-50">
+                {isLoading && !dashboard
+                  ? 'Loading…'
+                  : `${revenueTrends.length} ${revenueTrends.length === 1 ? 'period' : 'periods'}`}
+              </Text>
             </View>
-          )}
+          </View>
+          <View className="mt-3 rounded-2xl border border-[#f0e7d5] bg-[#fffdf8] px-2.5 pb-3 pt-4">
+            {isLoading && !dashboard ? (
+              <View className="h-32 flex-row items-end justify-around">
+                {[0, 1, 2, 3, 4, 5].map((item, index) => (
+                  <AdminSkeleton
+                    key={item}
+                    className={`mx-1 w-8 rounded-t-md ${
+                      index % 3 === 0 ? 'h-12' : index % 3 === 1 ? 'h-20' : 'h-16'
+                    }`}
+                  />
+                ))}
+              </View>
+            ) : (
+              <View className="h-32 flex-row items-end justify-around">
+                {revenueTrends.map((item, index) => {
+                  const amount = getNumber(item.revenue);
+                  const height = Math.max(5, (amount / largestRevenue) * 100);
+                  const label = getDisplayName(item, ['label', 'month'], `${index + 1}`);
+                  return (
+                    <View key={`${label}-${index}`} className="mx-1 flex-1 items-center">
+                      <View className="h-[104px] w-full max-w-8 justify-end overflow-hidden rounded-t-xl bg-[#ece7db]">
+                        <View
+                          className={`w-full rounded-t-xl ${
+                            amount === largestRevenue ? 'bg-[#d4a638]' : 'bg-[#0d7957]'
+                          }`}
+                          style={{ height: `${height}%` }}
+                        />
+                      </View>
+                      <Text className="mt-2 text-[9px] font-semibold text-slate-500" numberOfLines={1}>
+                        {label}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </View>
         </View>
       ) : null}
 
-      <View className="mb-5 rounded-2xl border border-slate-100 bg-surface p-4 shadow-sm">
-        <SectionHeading title="Recent loans" subtitle="Latest activity" />
+      <View className="mb-5 overflow-hidden rounded-3xl border border-[#e8d8b3] bg-white p-4 shadow-sm">
+        <SectionHeading title="Recent loans" subtitle="Latest activity" icon="users" />
         {dashboard?.recentLoans?.length ? (
-          <View className="mt-2">
+          <View className="mt-4">
             {dashboard.recentLoans.slice(0, 4).map((loan, index) => {
               const customer = getDisplayName(
                 loan,
@@ -1020,27 +1085,39 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
                 `Loan ${index + 1}`,
               );
               const status = getDisplayName(loan, ['status'], 'Processing');
+              const statusPalette = getLoanStatusPalette(status);
               const amount = loan.amount ?? loan.loan_amount ?? loan.principal_amount;
               const imageUrl = getLoanImageUrl(loan, products);
               return (
                 <View
                   key={`${loanNumber}-${index}`}
-                  className="flex-row items-center border-b border-slate-100 py-3 last:border-b-0"
+                  className="mb-2 flex-row items-center rounded-2xl border border-[#eee2c7] bg-[#fffdf8] p-3"
                 >
                   <LoanThumbnail imageUrl={imageUrl} customer={customer} />
-                  <View className="min-w-0 flex-1">
-                    <Text className="text-sm font-semibold text-slate-800" numberOfLines={1}>
+                  <View className="min-w-0 flex-1 pr-2">
+                    <Text className="text-xs font-extrabold text-[#064a36]" numberOfLines={1}>
                       {customer}
                     </Text>
-                    <Text className="mt-0.5 text-[10px] text-slate-500" numberOfLines={1}>
+                    <Text className="mt-1 text-[9px] font-medium text-slate-500" numberOfLines={1}>
                       {loanNumber}
                     </Text>
                   </View>
-                  <View className="items-end">
-                    <Text className="text-xs font-bold text-slate-800">
+                  <View className="items-end gap-1.5">
+                    <Text className="text-xs font-extrabold text-[#064a36]">
                       {amount === undefined ? '—' : formatCurrency(amount)}
                     </Text>
-                    <Text className="mt-1 text-[10px] text-slate-500">{status}</Text>
+                    <View
+                      className="rounded-full px-2 py-1"
+                      style={{ backgroundColor: statusPalette.backgroundColor }}
+                    >
+                      <Text
+                        className="text-[8px] font-extrabold"
+                        style={{ color: statusPalette.color }}
+                        numberOfLines={1}
+                      >
+                        {status}
+                      </Text>
+                    </View>
                   </View>
                 </View>
               );
@@ -1051,9 +1128,9 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
             {[0, 1, 2].map(index => (
               <View
                 key={index}
-                className="flex-row items-center border-b border-slate-100 py-3 last:border-b-0"
+                className="mb-2 flex-row items-center rounded-2xl border border-[#eee2c7] bg-[#fffdf8] p-3"
               >
-                <AdminSkeleton className="mr-3 h-9 w-9 rounded-full" />
+                <AdminSkeleton className="mr-3 h-12 w-12 rounded-2xl" />
                 <View className="flex-1 gap-2">
                   <AdminSkeleton className="h-3.5 w-2/3 rounded" />
                   <AdminSkeleton className="h-3 w-1/3 rounded" />
@@ -1072,10 +1149,10 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
         )}
       </View>
 
-      <View className="mb-2 rounded-2xl border border-slate-100 bg-surface p-4 shadow-sm">
-        <SectionHeading title="Top products" subtitle="Popular inventory" />
+      <View className="mb-2 overflow-hidden rounded-3xl border border-[#e8d8b3] bg-white p-4 shadow-sm">
+        <SectionHeading title="Top products" subtitle="Popular inventory" icon="gem" />
         {dashboard?.topProducts?.length ? (
-          <View className="mt-2">
+          <View className="mt-4">
             {dashboard.topProducts.slice(0, 4).map((product, index) => {
               const name = getDisplayName(
                 product,
@@ -1089,25 +1166,35 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
                 getProductImageUrl(product) ??
                 (matchingProduct ? getProductImageUrl(matchingProduct) : undefined);
               return (
-                <ProductCard
+                <View
                   key={`${name}-${index}`}
-                  product={{
-                    ...product,
-                    image_url: imageUrl ?? product.image_url,
-                  }}
-                  layout="compact"
-                  title={name}
-                  subtitle={
-                    product.category_name || product.category
-                      ? getString(product.category_name ?? product.category)
-                      : undefined
-                  }
-                  trailingText={
-                    quantity !== undefined
-                      ? `Stock ${getString(quantity)}`
-                      : undefined
-                  }
-                />
+                  className="mb-2 flex-row items-center rounded-2xl border border-[#eee2c7] bg-[#fffdf8] px-2.5"
+                >
+                  <View className="mr-2 h-7 w-7 items-center justify-center rounded-lg bg-[#f7efd9]">
+                    <Text className="text-[10px] font-black text-[#80601e]">
+                      {String(index + 1).padStart(2, '0')}
+                    </Text>
+                  </View>
+                  <ProductCard
+                    className="min-w-0 flex-1 border-b-0"
+                    product={{
+                      ...product,
+                      image_url: imageUrl ?? product.image_url,
+                    }}
+                    layout="compact"
+                    title={name}
+                    subtitle={
+                      product.category_name || product.category
+                        ? getString(product.category_name ?? product.category)
+                        : undefined
+                    }
+                    trailingText={
+                      quantity !== undefined
+                        ? `Stock ${getString(quantity)}`
+                        : undefined
+                    }
+                  />
+                </View>
               );
             })}
           </View>
@@ -1116,7 +1203,7 @@ function Home({ user, onNavigate, isActive = false }: HomeProps) {
             {[0, 1, 2].map(index => (
               <View
                 key={index}
-                className="flex-row items-center gap-3 border-b border-slate-100 py-3 last:border-b-0"
+                className="mb-2 flex-row items-center gap-3 rounded-2xl border border-[#eee2c7] bg-[#fffdf8] p-3"
               >
                 <AdminSkeleton className="h-16 w-16 rounded-xl" />
                 <View className="flex-1 gap-2">
@@ -1152,7 +1239,7 @@ function LoanThumbnail({
   }, [imageUrl]);
 
   return (
-    <View className="mr-3 h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-emerald-50">
+    <View className="mr-3 h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-[#eadfc5] bg-[#f7efd9]">
       {imageUrl && !hasError ? (
         <Image
           source={{ uri: imageUrl }}
@@ -1162,7 +1249,7 @@ function LoanThumbnail({
           accessibilityLabel={`${customer} loan image`}
         />
       ) : (
-        <Text className="text-sm font-bold text-primary">
+        <Text className="text-base font-black text-primary">
           {customer.slice(0, 1).toUpperCase()}
         </Text>
       )}
@@ -1170,12 +1257,23 @@ function LoanThumbnail({
   );
 }
 
-function SectionHeading({ title, subtitle }: { title: string; subtitle: string }) {
+function SectionHeading({
+  title,
+  subtitle,
+  icon,
+}: {
+  title: string;
+  subtitle: string;
+  icon: DashboardIconName;
+}) {
   return (
-    <View className="flex-row items-center justify-between">
-      <View>
-        <Text className="text-base font-bold text-slate-900">{title}</Text>
-        <Text className="mt-0.5 text-[10px] text-slate-500">{subtitle}</Text>
+    <View className="flex-row items-center">
+      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl border border-[#eadfc5] bg-[#f7efd9]">
+        <DashboardIcon name={icon} color="#80601e" size={18} />
+      </View>
+      <View className="min-w-0 flex-1">
+        <Text className="text-sm font-extrabold text-[#064a36]">{title}</Text>
+        <Text className="mt-0.5 text-[10px] font-medium text-slate-500">{subtitle}</Text>
       </View>
     </View>
   );
@@ -1183,8 +1281,11 @@ function SectionHeading({ title, subtitle }: { title: string; subtitle: string }
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <View className="items-center py-5">
-      <Text className="text-xs text-slate-500">{message}</Text>
+    <View className="mt-4 items-center rounded-2xl border border-dashed border-[#e8d8b3] bg-[#fffdf8] px-4 py-6">
+      <View className="mb-2 h-9 w-9 items-center justify-center rounded-full bg-[#f7efd9]">
+        <Text className="text-base font-bold text-[#80601e]">—</Text>
+      </View>
+      <Text className="text-center text-xs font-medium text-slate-500">{message}</Text>
     </View>
   );
 }
