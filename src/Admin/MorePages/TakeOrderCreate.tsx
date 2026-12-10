@@ -288,6 +288,8 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
   const [isSaving, setIsSaving] = useState(false);
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [showStatePicker, setShowStatePicker] = useState(false);
+  const [stateSearch, setStateSearch] = useState('');
 
   const loadProducts = useCallback(async () => {
     setLoadingProducts(true);
@@ -642,6 +644,10 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
     return !query || [savedCustomer.full_name, savedCustomer.mobile, savedCustomer.email]
       .some(value => String(value || '').toLowerCase().includes(query));
   });
+  const filteredStates = useMemo(() => {
+    const query = stateSearch.trim().toLowerCase();
+    return INDIAN_STATES.filter(state => state.toLowerCase().includes(query));
+  }, [stateSearch]);
 
   const goToCustomer = () => {
     if (!cart.length) {
@@ -984,26 +990,22 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
             <Field label="City" value={customer.city} onChangeText={value => updateCustomerField('city', value)} placeholder="Enter city" />
             <Field label="District" value={customer.district} onChangeText={value => updateCustomerField('district', value)} placeholder="Enter district" />
             <View>
-              <Text className="mb-1.5 text-xs font-bold text-slate-600">State</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-                {INDIAN_STATES.map(state => (
-                  <Pressable
-                    key={state}
-                    onPress={() => setCustomer(current => ({ ...current, state, customer_id: '' }))}
-                    className={`rounded-full border px-3 py-2 ${customer.state === state ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'}`}
-                  >
-                    <Text className={`text-[10px] font-semibold ${customer.state === state ? 'text-emerald-800' : 'text-slate-600'}`}>{state}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <TextInput
-                value={customer.state}
-                onChangeText={value => updateCustomerField('state', value)}
-                placeholder="Or type a state"
-                placeholderTextColor="#94A3B8"
-                className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-800"
-                accessibilityLabel="State"
-              />
+              <Text className="mb-1.5 text-xs font-bold text-slate-600">State / UT</Text>
+              <Pressable
+                onPress={() => {
+                  setStateSearch('');
+                  setShowStatePicker(true);
+                }}
+                className="min-h-12 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3"
+                accessibilityRole="button"
+                accessibilityLabel="Choose state"
+                accessibilityHint="Opens the state and union territory list"
+              >
+                <Text className={`text-sm ${customer.state ? 'font-medium text-slate-800' : 'text-slate-400'}`}>
+                  {customer.state || 'Select state / UT'}
+                </Text>
+                <Text className="text-base text-slate-400">⌄</Text>
+              </Pressable>
             </View>
             <Field label="PIN code" value={customer.pincode} onChangeText={value => updateCustomerField('pincode', value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit PIN code" keyboardType="numeric" />
             <Field label="Address" value={customer.address} onChangeText={value => updateCustomerField('address', value)} placeholder="Enter address (optional)" multiline />
@@ -1097,6 +1099,75 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
               ))}
               {!customersLoading && filteredCustomers.length === 0 ? (
                 <Text className="py-5 text-center text-xs text-slate-500">No saved customers found.</Text>
+              ) : null}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        transparent
+        visible={showStatePicker}
+        animationType="slide"
+        onRequestClose={() => setShowStatePicker(false)}
+      >
+        <View className="flex-1 justify-end bg-slate-950/40">
+          <Pressable
+            className="absolute inset-0"
+            onPress={() => setShowStatePicker(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close state options"
+          />
+          <View className="max-h-[80%] rounded-t-3xl bg-white px-4 pb-8 pt-5">
+            <View className="mb-3 flex-row items-center justify-between">
+              <View>
+                <Text className="text-base font-extrabold text-slate-900">Select State / UT</Text>
+                <Text className="mt-1 text-[10px] text-slate-500">Choose the customer&apos;s state or union territory.</Text>
+              </View>
+              <Pressable
+                onPress={() => setShowStatePicker(false)}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+                accessibilityRole="button"
+                accessibilityLabel="Close state options"
+              >
+                <Text className="text-lg font-bold text-slate-500">×</Text>
+              </Pressable>
+            </View>
+            <TextInput
+              value={stateSearch}
+              onChangeText={setStateSearch}
+              placeholder="Search states and UTs"
+              placeholderTextColor="#94A3B8"
+              className="mb-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-800"
+              accessibilityLabel="Search states"
+            />
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {filteredStates.map(state => {
+                const selected = customer.state === state;
+                return (
+                  <Pressable
+                    key={state}
+                    onPress={() => {
+                      setCustomer(current => ({ ...current, state, customer_id: '' }));
+                      setStateSearch('');
+                      setShowStatePicker(false);
+                    }}
+                    className={`mb-2 flex-row items-center justify-between rounded-xl border px-3.5 py-3 ${
+                      selected ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-white'
+                    }`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select state ${state}`}
+                    accessibilityState={{ selected }}
+                  >
+                    <Text className={`text-sm ${selected ? 'font-bold text-emerald-800' : 'text-slate-700'}`}>
+                      {state}
+                    </Text>
+                    {selected ? <Text className="text-sm font-extrabold text-emerald-700">✓</Text> : null}
+                  </Pressable>
+                );
+              })}
+              {filteredStates.length === 0 ? (
+                <Text className="py-6 text-center text-xs text-slate-500">No states or union territories match your search.</Text>
               ) : null}
             </ScrollView>
           </View>

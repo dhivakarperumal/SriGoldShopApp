@@ -120,6 +120,20 @@ test('orders customer details before summary and keeps navigation fixed', async 
         node => node.props.children === 'Customer & delivery details',
       ),
     ).toBe(true);
+    act(() => {
+      renderer.root.findByProps({ accessibilityLabel: 'Choose state' }).props.onPress();
+    });
+    const stateSearch = renderer.root.findByProps({ accessibilityLabel: 'Search states' });
+    act(() => stateSearch.props.onChangeText('tamil'));
+    act(() => {
+      renderer.root.findByProps({ accessibilityLabel: 'Select state Tamil Nadu' }).props.onPress();
+    });
+    expect(
+      renderer.root.findAllByType(Text).some(node => node.props.children === 'Tamil Nadu'),
+    ).toBe(true);
+    expect(
+      renderer.root.findAllByProps({ accessibilityLabel: 'Search states' }),
+    ).toHaveLength(0);
 
     act(() => {
       renderer.root.findByProps({
