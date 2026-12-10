@@ -274,7 +274,6 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
   const [ratesError, setRatesError] = useState('');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>(() => getInitialCart(initialOrder));
-  const [addedProductFeedback, setAddedProductFeedback] = useState<{ name: string } | null>(null);
   const [customer, setCustomer] = useState<CustomerForm>(() => getInitialCustomer(initialOrder));
   const [gstIncluded, setGstIncluded] = useState(Boolean(initialOrder?.gst_included));
   const [gstRate, setGstRate] = useState(String(initialOrder?.gst_rate ?? 0));
@@ -354,12 +353,6 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
-
-  useEffect(() => {
-    if (!addedProductFeedback) return;
-    const timeout = setTimeout(() => setAddedProductFeedback(null), 2500);
-    return () => clearTimeout(timeout);
-  }, [addedProductFeedback]);
 
   useEffect(() => {
     let active = true;
@@ -517,7 +510,6 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
         net_gold_weight: product.net_gold_weight,
       }];
     });
-    setAddedProductFeedback({ name: product.name || 'Product' });
   };
 
   const updateQuantity = (itemId: string, quantity: number) => {
@@ -733,19 +725,6 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
                 {loadingProducts ? 'Loading products…' : `${filteredProducts.length} products · Pre-orders are not limited by stock`}
               </Text>
             </View>
-            {addedProductFeedback ? (
-              <View
-                className="flex-row items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5"
-                accessibilityLiveRegion="polite"
-              >
-                <Text className="text-xs font-bold text-emerald-800">
-                  ✓ {addedProductFeedback.name} added to order
-                </Text>
-                <Text className="text-[10px] font-semibold text-emerald-700">
-                  {itemCount} item{itemCount === 1 ? '' : 's'}
-                </Text>
-              </View>
-            ) : null}
             {productsError ? (
               <View className="rounded-xl border border-rose-200 bg-rose-50 p-4">
                 <Text className="text-xs font-bold text-rose-800">{productsError}</Text>
@@ -776,14 +755,21 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
                   return (
                     <View
                       key={String(product.id)}
-                      className="mb-3 w-[48%] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+                      className={`mb-3 w-[48%] overflow-hidden rounded-2xl border shadow-xs ${
+                        cartItem ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-white'
+                      }`}
                     >
-                      <View className="h-24 w-full items-center justify-center overflow-hidden bg-amber-50">
+                      <View className="relative h-24 w-full items-center justify-center overflow-hidden bg-amber-50">
                         {image ? (
                           <Image source={{ uri: image }} className="h-full w-full" resizeMode="cover" />
                         ) : (
                           <Text className="text-3xl font-black text-amber-800">{(product.name || 'P').slice(0, 1)}</Text>
                         )}
+                        {cartItem ? (
+                          <View className="absolute right-2 top-2 rounded-full bg-emerald-700 px-2 py-1">
+                            <Text className="text-[9px] font-bold text-white">✓ Added</Text>
+                          </View>
+                        ) : null}
                       </View>
                       <View className="flex-1 p-2.5">
                         <Text className="text-xs font-extrabold text-slate-900" numberOfLines={2}>

@@ -54,13 +54,13 @@ beforeEach(() => {
   });
 });
 
-test('confirms an added product in its card and order feedback', async () => {
+test('highlights an added product card and confirms its quantity', async () => {
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = ReactTestRenderer.create(
       <TakeOrderCreate onBack={jest.fn()} onCreated={jest.fn()} />,
     );
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise<void>(resolve => setImmediate(resolve));
   });
 
   try {
@@ -80,14 +80,21 @@ test('confirms an added product in its card and order feedback', async () => {
       }),
     ).toBeTruthy();
     expect(
+      renderer.root.findAll(
+        node =>
+          typeof node.props.className === 'string' &&
+          node.props.className.includes('w-[48%]') &&
+          node.props.className.includes('border-emerald-500'),
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
       renderer.root.findAllByType(Text).some(
-        node => Array.isArray(node.props.children) &&
-          node.props.children.join('') === '✓ Gold Necklace added to order',
+        node => node.props.children === '✓ Added · 1',
       ),
     ).toBe(true);
     expect(
       renderer.root.findAllByType(Text).some(
-        node => node.props.children === '✓ Added · 1',
+        node => node.props.children === '✓ Added',
       ),
     ).toBe(true);
   } finally {
