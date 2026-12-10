@@ -5,7 +5,6 @@ import {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   Pressable,
   RefreshControl,
@@ -20,6 +19,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import AdminStatCard from '../Components/AdminStatCard';
+import AdminSkeleton from '../Components/AdminSkeleton';
 
 type Props = {
   onBack: () => void;
@@ -438,20 +438,27 @@ function FundManagement({ onBack }: Props) {
           }
         >
           <View className="mb-1 flex-row flex-wrap justify-between">
-            {statCards.map(card => (
-              <AdminStatCard
-                key={card.label}
-                label={card.label}
-                value={isLoading && card.value == null ? '—' : formatMoney(card.value)}
-                icon={card.icon}
-                tone={card.tone}
-                detail={
-                  card.label === 'Available Balance' && summary
-                    ? `Period close: ${formatMoney(summary.closing_balance)}`
-                    : undefined
-                }
-              />
-            ))}
+            {isLoading && !summary
+              ? [0, 1, 2, 3, 4, 5, 6, 7].map(index => (
+                <AdminSkeleton
+                  key={index}
+                  className="mb-3 h-[108px] w-[48.5%] rounded-[18px]"
+                />
+              ))
+              : statCards.map(card => (
+                <AdminStatCard
+                  key={card.label}
+                  label={card.label}
+                  value={formatMoney(card.value)}
+                  icon={card.icon}
+                  tone={card.tone}
+                  detail={
+                    card.label === 'Available Balance' && summary
+                      ? `Period close: ${formatMoney(summary.closing_balance)}`
+                      : undefined
+                  }
+                />
+              ))}
           </View>
 
           <View className="mb-4 flex-row gap-2">
@@ -529,9 +536,32 @@ function FundManagement({ onBack }: Props) {
           ) : null}
 
           {isLoading && transactions.length === 0 ? (
-            <View className="items-center py-14">
-              <ActivityIndicator size="large" color="#004D40" />
-              <Text className="mt-3 text-sm text-slate-500">Loading transactions…</Text>
+            <View className="gap-3">
+              {[0, 1, 2].map(index => (
+                <View
+                  key={index}
+                  className="mb-3 rounded-2xl border border-slate-200 bg-white p-4"
+                >
+                  <View className="flex-row items-start justify-between gap-3">
+                    <View className="flex-1 gap-2">
+                      <AdminSkeleton className="h-3 w-1/2 rounded" />
+                      <AdminSkeleton className="h-4 w-2/3 rounded" />
+                      <AdminSkeleton className="h-3 w-1/3 rounded" />
+                    </View>
+                    <AdminSkeleton className="h-5 w-24 rounded" />
+                  </View>
+                  <View className="mt-3 flex-row justify-between border-t border-slate-100 pt-3">
+                    <View className="flex-1 gap-2">
+                      <AdminSkeleton className="h-3 w-1/3 rounded" />
+                      <AdminSkeleton className="h-3 w-2/3 rounded" />
+                    </View>
+                    <View className="items-end gap-2">
+                      <AdminSkeleton className="h-3 w-1/2 rounded" />
+                      <AdminSkeleton className="h-4 w-20 rounded" />
+                    </View>
+                  </View>
+                </View>
+              ))}
             </View>
           ) : transactions.length ? (
             transactions.map(transaction => (

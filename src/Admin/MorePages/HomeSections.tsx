@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 
 type HomeSection = {
   key: string;
@@ -172,9 +173,26 @@ function HomeSections({ onBack }: Props) {
         ) : null}
 
         {isLoading ? (
-          <View className="items-center rounded-2xl bg-surface p-6">
-            <ActivityIndicator color="#004D40" />
-            <Text className="mt-2 text-sm text-slate-500">Loading home sections…</Text>
+          <View>
+            {[0, 1, 2, 3, 4].map(index => (
+              <View
+                key={index}
+                className="mb-3 flex-row items-center rounded-2xl border border-slate-200 bg-surface p-4"
+              >
+                <AdminSkeleton className="mr-3 h-9 w-9 rounded-xl" />
+                <View className="flex-1 gap-2">
+                  <AdminSkeleton className="h-4 w-2/3 rounded" />
+                  <AdminSkeleton className="h-3 w-1/2 rounded" />
+                </View>
+                <View className="ml-2 items-end gap-2">
+                  <AdminSkeleton className="h-8 w-14 rounded-full" />
+                  <View className="flex-row gap-1">
+                    <AdminSkeleton className="h-8 w-8 rounded-lg" />
+                    <AdminSkeleton className="h-8 w-8 rounded-lg" />
+                  </View>
+                </View>
+              </View>
+            ))}
           </View>
         ) : sections.length === 0 ? (
           <View className="rounded-2xl bg-surface p-5">

@@ -6,7 +6,6 @@ import {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Image,
   Modal,
@@ -23,6 +22,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { launchImageLibrary } from 'react-native-image-picker';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import AdminStatCard from '../Components/AdminStatCard';
 
 type Props = {
@@ -462,11 +462,22 @@ function AllReview({ onBack }: Props) {
             />
           }
         >
-          <View className="mb-1 flex-row justify-between">
-            <AdminStatCard label="Total" value={stats.total_reviews} icon="message" tone="green" columns={3} />
-            <AdminStatCard label="Average" value={`${stats.average_rating.toFixed(1)} ★`} icon="star" tone="blue" columns={3} />
-            <AdminStatCard label="Pending" value={stats.pending_count} icon="clock" tone="purple" columns={3} />
-          </View>
+          {isLoading && reviews.length === 0 ? (
+            <View className="mb-1 flex-row justify-between">
+              {[0, 1, 2].map(index => (
+                <AdminSkeleton
+                  key={index}
+                  className="mb-3 h-[108px] w-[31.5%] rounded-[18px]"
+                />
+              ))}
+            </View>
+          ) : (
+            <View className="mb-1 flex-row justify-between">
+              <AdminStatCard label="Total" value={stats.total_reviews} icon="message" tone="green" columns={3} />
+              <AdminStatCard label="Average" value={`${stats.average_rating.toFixed(1)} ★`} icon="star" tone="blue" columns={3} />
+              <AdminStatCard label="Pending" value={stats.pending_count} icon="clock" tone="purple" columns={3} />
+            </View>
+          )}
 
           <TextInput
             value={search}
@@ -491,9 +502,39 @@ function AllReview({ onBack }: Props) {
           </View>
 
           {isLoading ? (
-            <View className="items-center py-16">
-              <ActivityIndicator size="large" color="#004D40" />
-              <Text className="mt-3 text-sm text-slate-500">Loading reviews…</Text>
+            <View className="gap-3">
+              {[0, 1, 2, 3].map(index => (
+                <View
+                  key={index}
+                  className="mb-3 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <View className="flex-row items-start justify-between gap-3">
+                    <View className="flex-1 gap-2">
+                      <AdminSkeleton className="h-4 w-2/3 rounded" />
+                      <AdminSkeleton className="h-3 w-1/3 rounded" />
+                    </View>
+                    <AdminSkeleton className="h-6 w-20 rounded-full" />
+                  </View>
+                  <View className="flex-row items-center gap-2">
+                    <AdminSkeleton className="h-3 w-20 rounded" />
+                    <AdminSkeleton className="h-3 w-10 rounded" />
+                  </View>
+                  <AdminSkeleton className="h-3 w-full rounded" />
+                  <AdminSkeleton className="h-3 w-4/5 rounded" />
+                  <View className="flex-row items-center justify-between rounded-xl bg-slate-50 p-3">
+                    <View className="flex-1 gap-2">
+                      <AdminSkeleton className="h-3 w-14 rounded" />
+                      <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    </View>
+                    <AdminSkeleton className="h-3 w-8 rounded" />
+                  </View>
+                  <View className="flex-row justify-end gap-2">
+                    <AdminSkeleton className="h-9 w-16 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-16 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-16 rounded-lg" />
+                  </View>
+                </View>
+              ))}
             </View>
           ) : loadError ? (
             <View className="items-center rounded-2xl border border-rose-100 bg-white px-5 py-8">
