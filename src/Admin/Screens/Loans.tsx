@@ -123,39 +123,36 @@ const isRenewalLoan = (loan: Loan) => {
   return type.includes('renewal');
 };
 
-const isLinkedToPreviousLoan = (loan: Loan) =>
-  [
-    loan.renewed_from_loan_id,
-    loan.renewal_of_loan_id,
-    loan.original_loan_id,
-    loan.parent_loan_id,
-    loan.previous_loan_id,
-    loan.renewed_from,
-    loan.renewal_of,
-  ].some(value => getLoanReferenceId(value) !== null);
+const LOAN_RENEWAL_REFERENCE_FIELDS = [
+  'renewed_from_loan_id',
+  'renewal_of_loan_id',
+  'original_loan_id',
+  'parent_loan_id',
+  'previous_loan_id',
+  'renewed_from',
+  'renewal_of',
+] as const;
 
-const hasRenewal = (loan: Loan, allLoans: Loan[]) => {
+const getRenewalParentLoanIds = (allLoans: Loan[]): Set<string> => {
+  const renewedLoanIds = new Set<string>();
+  allLoans.forEach(candidate => {
+    const referencedLoanIds = LOAN_RENEWAL_REFERENCE_FIELDS
+      .map(field => getLoanReferenceId(candidate[field]))
+      .filter((id): id is string => id !== null);
+    if (!isRenewalLoan(candidate) && referencedLoanIds.length === 0) return;
+    referencedLoanIds.forEach(id => {
+      if (id !== String(candidate.id)) renewedLoanIds.add(id);
+    });
+  });
+  return renewedLoanIds;
+};
+
+const hasRenewal = (loan: Loan, renewedLoanIds: Set<string>) => {
   if (isRenewalLoan(loan)) return true;
   const status = String(loan.renewal_status ?? '').toLowerCase();
   if (['renewed', 'created', 'completed'].includes(status)) return true;
   if (loan.renewal_id || loan.renewed_loan_id) return true;
-  return allLoans.some(candidate => {
-    if (
-      String(candidate.id) === String(loan.id) ||
-      (!isRenewalLoan(candidate) && !isLinkedToPreviousLoan(candidate))
-    ) {
-      return false;
-    }
-    return [
-      candidate.renewed_from_loan_id,
-      candidate.renewal_of_loan_id,
-      candidate.original_loan_id,
-      candidate.parent_loan_id,
-      candidate.previous_loan_id,
-      candidate.renewed_from,
-      candidate.renewal_of,
-    ].some(value => getLoanReferenceId(value) === String(loan.id));
-  });
+  return renewedLoanIds.has(String(loan.id));
 };
 
 const getOverdueDays = (loan: Loan, today: Date): number => {
@@ -177,16 +174,16 @@ const isAwaitingGoldRelease = (loan: Loan) =>
   String(loan.release_status || '').toLowerCase() === 'pending release' &&
   getNumber(loan.outstanding_principal ?? loan.principal_amount) <= 0;
 
-const isRenewalEligible = (loan: Loan, allLoans: Loan[]) =>
+const isRenewalEligible = (loan: Loan, renewedLoanIds: Set<string>) =>
   ['active', 'suspended'].includes(String(loan.loan_status || '').toLowerCase()) &&
   loan.release_status !== 'Released' &&
   getNumber(loan.outstanding_principal ?? loan.principal_amount) > 0 &&
-  !hasRenewal(loan, allLoans);
+  !hasRenewal(loan, renewedLoanIds);
 
 const matchesLoanListFilter = (
   loan: Loan,
   filter: LoanListFilter,
-  loans: Loan[],
+  renewedLoanIds: Set<string>,
   today: Date,
 ): boolean => {
   switch (filter) {
@@ -195,7 +192,7 @@ const matchesLoanListFilter = (
     case 'Overdue Loans':
       return isOverdueActiveLoan(loan, today);
     case 'Loan Renewal':
-      return isRenewalEligible(loan, loans);
+      return isRenewalEligible(loan, renewedLoanIds);
     case 'Gold Release':
       return isAwaitingGoldRelease(loan);
     case 'Complete Loan':
@@ -275,6 +272,7 @@ function Loans({
     const now = new Date();
     return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   }, []);
+  const renewedLoanIds = useMemo(() => getRenewalParentLoanIds(loans), [loans]);
 
   const loanCounts = useMemo(() => {
     const counts = { active: 0, inactive: 0, completed: 0, overdue: 0 };
@@ -300,21 +298,21 @@ function Loans({
           loan.customer_code,
           loan.customer_mobile,
         ].some(value => String(value ?? '').toLowerCase().includes(query));
-      const matchesFilter = matchesLoanListFilter(loan, loanListFilter, loans, today);
+      const matchesFilter = matchesLoanListFilter(loan, loanListFilter, renewedLoanIds, today);
       return matchesSearch && matchesFilter;
     });
-  }, [loans, loanListFilter, search, today]);
+  }, [loans, loanListFilter, renewedLoanIds, search, today]);
 
   const loanFilterCounts = useMemo(() => {
     const counts = new Map<LoanListFilter, number>();
     LOAN_LIST_FILTERS.forEach(filter => {
       counts.set(
         filter,
-        loans.filter(loan => matchesLoanListFilter(loan, filter, loans, today)).length,
+        loans.filter(loan => matchesLoanListFilter(loan, filter, renewedLoanIds, today)).length,
       );
     });
     return counts;
-  }, [loans, today]);
+  }, [loans, renewedLoanIds, today]);
 
   const selectLoanListFilter = (filter: LoanListFilter) => {
     setShowLoanFilter(false);
