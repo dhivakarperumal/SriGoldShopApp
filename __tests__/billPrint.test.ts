@@ -1,7 +1,7 @@
 import { createBillPrintHtml } from '../src/Admin/Screens/billPrint';
 import { DEFAULT_RECEIPT_SETTINGS } from '../src/Admin/MorePages/receiptSettings';
 
-test('prints the web billing item breakdown and payment totals', () => {
+test('prints the web receipt layout, item details, and payment totals', () => {
   const html = createBillPrintHtml(
     {
       id: 7,
@@ -44,25 +44,26 @@ test('prints the web billing item breakdown and payment totals', () => {
       discount_amount: 500,
       gst_amount: 0,
       total_amount: 19500,
-      paid_amount: 10000,
-      balance_due: 9500,
+      paid_amount: 19500,
+      balance_due: 0,
     },
     DEFAULT_RECEIPT_SETTINGS,
     '',
   );
 
-  expect(html).toContain('<th>Qty</th>');
-  expect(html).toContain('<th>Metal</th>');
-  expect(html).toContain('<th>Gross weight</th>');
-  expect(html).toContain('<th>Stone weight</th>');
-  expect(html).toContain('&lt;Gold Necklace&gt;</td>\n        <td>2</td>');
-  expect(html).toContain('<td>0.100 g</td>');
-  expect(html).toContain('<td>0.020 g</td>');
-  expect(html).toContain('<td>Old Gold</td>\n        <td>1</td>');
-  expect(html).toContain('<span>Exchange Amount</span><strong>−₹5,000.00</strong>');
-  expect(html).toContain('Payment Method: Cash');
-  expect(html).toContain('<span>Paid</span><strong>₹10,000.00</strong>');
-  expect(html).toContain('<span>Balance Due</span><strong>₹9,500.00</strong>');
+  expect(html).toContain('<div class="invoice-title">INVOICE</div>');
+  expect(html).toContain('<th>S.No.</th><th>DESCRIPTION OF GOODS</th><th>RATE</th><th>QTY</th><th>AMOUNT</th>');
+  expect(html).toContain('Bill No. INV-7');
+  expect(html).toContain('Party Name:</span><strong>Customer</strong>');
+  expect(html).toContain('&lt;Gold Necklace&gt;</strong>');
+  expect(html).toContain('Necklace · Gold · 22K / 916 · Gross 2 g · Stone 0.1 g · Net 1.9 g · Making 5% · Wastage 0.02 g');
+  expect(html).toContain('<td>₹6,000 / gram</td>\n        <td>2</td>');
+  expect(html).toContain('Old Gold');
+  expect(html).toContain('<span>Exchange Amount</span><strong>−₹5,000</strong>');
+  expect(html).toContain('<div class="paid-stamp"><strong>PAID</strong><span>PAID IN FULL</span></div>');
+  expect(html).toContain('Cash</strong>');
+  expect(html).toContain('<span>Paid</span><strong>₹19,500</strong>');
+  expect(html).toContain('<span>Balance Due</span><strong>₹0</strong>');
 });
 
 test('uses the bill total as paid when payment totals are not provided', () => {
@@ -72,6 +73,17 @@ test('uses the bill total as paid when payment totals are not provided', () => {
     '',
   );
 
-  expect(html).toContain('<span>Paid</span><strong>₹1,234.00</strong>');
-  expect(html).toContain('<span>Balance Due</span><strong>₹0.00</strong>');
+  expect(html).toContain('<span>Paid</span><strong>₹1,234</strong>');
+  expect(html).toContain('<span>Balance Due</span><strong>₹0</strong>');
+  expect(html).toContain('<span>PAID IN FULL</span>');
+});
+
+test('omits the paid stamp when a balance remains', () => {
+  const html = createBillPrintHtml(
+    { id: 9, total_amount: 1234, paid_amount: 100, balance_due: 1134 },
+    DEFAULT_RECEIPT_SETTINGS,
+    '',
+  );
+
+  expect(html).not.toContain('class="paid-stamp"');
 });

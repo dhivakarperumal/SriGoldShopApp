@@ -17,7 +17,7 @@ const getNumber = (value: unknown): number => {
 
 const formatCurrency = (value: unknown): string =>
   `₹${getNumber(value).toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
+    minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   })}`;
 
@@ -57,7 +57,9 @@ const getFirstValue = (record: BillRecord, ...keys: string[]): unknown => {
 const formatWeight = (value: unknown, unit: string): string => {
   if (value === undefined) return '—';
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? `${parsed.toFixed(3)} ${unit}` : escapeHtml(value);
+  return Number.isFinite(parsed)
+    ? `${parsed.toFixed(3).replace(/\.?0+$/, '')} ${unit}`
+    : escapeHtml(value);
 };
 
 const resolveLogoUrl = (logoUrl: string, apiBaseUrl: string): string => {
@@ -177,19 +179,27 @@ export function createBillPrintHtml(
       const weightUnit = rateUnit.toLowerCase() === 'carat' ? 'ct' : 'g';
       const amount =
         getNumber(product.price ?? product.offer_price) * quantity;
+      const description = [
+        [getText(product, 'category'), getText(product, 'metal_type', 'metal'), getText(product, 'purity')]
+          .filter(Boolean)
+          .map(escapeHtml)
+          .join(' · '),
+        weight !== undefined ? `Gross ${formatWeight(weight, weightUnit)}` : '',
+        stoneWeight !== undefined ? `Stone ${formatWeight(stoneWeight, weightUnit)}` : '',
+        netWeight !== undefined ? `Net ${formatWeight(netWeight, weightUnit)}` : '',
+        makingCharge !== undefined ? `Making ${makingChargeText}` : '',
+        wastageText !== '—' ? `Wastage ${wastageText}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
       return `<tr>
         <td>${index + 1}</td>
-        <td>${escapeHtml(getText(product, 'product_name', 'name'))}</td>
-        <td>${quantity}</td>
-        <td>${escapeHtml(getText(product, 'category')) || '—'}</td>
-        <td>${escapeHtml(getText(product, 'metal_type', 'metal')) || '—'}</td>
-        <td>${escapeHtml(getText(product, 'purity')) || '—'}</td>
-        <td>${makingChargeText}</td>
-        <td>${formatWeight(weight, weightUnit)}</td>
-        <td>${formatWeight(stoneWeight, weightUnit)}</td>
-        <td>${wastageText}</td>
-        <td>${formatWeight(netWeight, weightUnit)}</td>
+        <td class="description">
+          <strong>${escapeHtml(getText(product, 'product_name', 'name'))}</strong>
+          <small>${description}</small>
+        </td>
         <td>${rateValue !== undefined ? `${formatCurrency(rate)} / ${escapeHtml(rateUnit)}` : '—'}</td>
+        <td>${quantity}</td>
         <td class="amount">${formatCurrency(amount)}</td>
       </tr>`;
     }),
@@ -201,19 +211,25 @@ export function createBillPrintHtml(
       const rateUnit = getText(exchange, 'rate_unit') || 'gram';
       const amount =
         getNumber(exchange.credit_amount) || netWeight * rate;
+      const description = [
+        [getText(exchange, 'category'), getText(exchange, 'metal_type'), getText(exchange, 'purity')]
+          .filter(Boolean)
+          .map(escapeHtml)
+          .join(' · '),
+        `Gross ${formatWeight(weight, 'g')}`,
+        `Net ${formatWeight(netWeight, 'g')}`,
+        `Wastage ${formatWeight(wastage, 'g')}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
       return `<tr class="exchange">
         <td>${products.length + index + 1}</td>
-        <td>${escapeHtml(getText(exchange, 'product_name', 'metal_type') || 'Exchange item')}</td>
-        <td>1</td>
-        <td>${escapeHtml(getText(exchange, 'category')) || '—'}</td>
-        <td>${escapeHtml(getText(exchange, 'metal_type')) || '—'}</td>
-        <td>${escapeHtml(getText(exchange, 'purity')) || '—'}</td>
-        <td>—</td>
-        <td>${weight ? `${weight.toFixed(3)} g` : '—'}</td>
-        <td>—</td>
-        <td>${wastage ? `${wastage.toFixed(3)} g` : '—'}</td>
-        <td>${netWeight ? `${netWeight.toFixed(3)} g` : '—'}</td>
+        <td class="description">
+          <strong>${escapeHtml(getText(exchange, 'product_name', 'metal_type') || 'Exchange item')}</strong>
+          <small>${description}</small>
+        </td>
         <td>${rate ? `${formatCurrency(rate)} / ${escapeHtml(rateUnit)}` : '—'}</td>
+        <td>1</td>
         <td class="amount">−${formatCurrency(amount)}</td>
       </tr>`;
     }),
@@ -231,66 +247,102 @@ export function createBillPrintHtml(
   return `<!doctype html>
 <html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <style>
-  @page { size: A4; margin: 14mm; }
+  @page { size: A4; margin: 8mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; color: #172033; font: 10px Arial, Helvetica, sans-serif; }
-  .header { text-align: center; padding-bottom: 12px; border-bottom: 1px solid #cbd5e1; }
-  .logo { display: block; max-width: 90px; max-height: 48px; object-fit: contain; margin: 0 auto 4px; }
-  h1 { margin: 0; color: #006b55; font-size: 19px; }
-  .shop-meta { margin-top: 5px; color: #475569; font-size: 9px; line-height: 1.5; }
-  .invoice-meta { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 2px solid #00816a; line-height: 1.6; }
-  .right { text-align: right; }
-  h2 { margin: 15px 0 6px; font-size: 11px; }
-  .customer { padding-bottom: 10px; line-height: 1.6; }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7px; }
-  th { padding: 6px 2px; border-bottom: 1px solid #cbd5e1; text-align: left; text-transform: uppercase; }
-  td { padding: 7px 2px; border-bottom: 1px solid #e2e8f0; vertical-align: top; overflow-wrap: anywhere; }
-  th:first-child, td:first-child { width: 4%; }
-  th:nth-child(2), td:nth-child(2) { width: 14%; }
-  th:nth-child(3), td:nth-child(3) { width: 4%; text-align: center; }
-  .amount { text-align: right; white-space: nowrap; }
-  .exchange td { color: #7c2d12; }
-  .totals { width: 48%; margin: 14px 0 0 auto; font-size: 9px; }
-  .totals div { display: flex; justify-content: space-between; padding: 4px 0; }
-  .grand-total { margin-top: 3px; border-top: 1px solid #cbd5e1; font-size: 12px; font-weight: bold; }
-  .footer { margin-top: 22px; padding-top: 12px; border-top: 1px solid #e2e8f0; text-align: center; font-weight: bold; }
-  @media screen { body { max-width: 900px; margin: 24px auto; padding: 24px; } }
+  body { margin: 0; color: #153957; font: 11px Arial, Helvetica, sans-serif; }
+  .receipt { position: relative; isolation: isolate; overflow: hidden; min-height: 260mm; border: 1px solid #60a5fa; padding: 28px; }
+  .watermark { position: absolute; z-index: 0; top: 34%; left: 50%; width: 270px; max-height: 270px; object-fit: contain; transform: translateX(-50%); opacity: .055; }
+  .content { position: relative; z-index: 1; }
+  .header { display: flex; align-items: center; gap: 18px; padding-bottom: 20px; border-bottom: 1px solid #bfdbfe; }
+  .logo { flex: 0 0 105px; max-width: 105px; max-height: 76px; object-fit: contain; }
+  .shop-info { min-width: 0; flex: 1; }
+  h1 { margin: 0 0 6px; color: #153957; font-size: 19px; }
+  .shop-meta { color: #475569; font-size: 9px; line-height: 1.45; }
+  .bill-number { color: #c2410c; font-size: 12px; font-weight: bold; text-align: right; }
+  .invoice-title { width: max-content; margin: 10px auto 12px; padding: 6px 20px; border: 1px solid #1683db; border-radius: 3px; font-size: 13px; font-weight: bold; letter-spacing: 1px; }
+  .payment-meta { display: grid; grid-template-columns: 1fr 1fr 1.25fr 1fr; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed #94a3b8; color: #64748b; }
+  .payment-meta strong { color: #153957; }
+  .payment-meta .right { text-align: right; }
+  .section-title { margin: 16px 0 5px; font-size: 11px; font-weight: 800; letter-spacing: 1.4px; }
+  .party-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 7px 0; border-bottom: 1px dashed #bfdbfe; }
+  .party-row.single { grid-template-columns: 1fr; }
+  .party-field { display: flex; gap: 12px; }
+  .party-field span { flex: 0 0 65px; color: #64748b; }
+  .party-field strong { color: #153957; overflow-wrap: anywhere; }
+  table { width: 100%; margin-top: 16px; border-collapse: collapse; table-layout: fixed; font-size: 10px; }
+  th { padding: 8px 6px; background: #153f5e; color: white; text-align: left; font-size: 9px; }
+  td { padding: 8px 6px; border: 1px solid #bfdbfe; vertical-align: top; overflow-wrap: anywhere; }
+  th:first-child, td:first-child { width: 5%; text-align: center; }
+  th:nth-child(2), td:nth-child(2) { width: 49%; }
+  th:nth-child(3), td:nth-child(3) { width: 22%; text-align: right; }
+  th:nth-child(4), td:nth-child(4) { width: 6%; text-align: center; }
+  th:last-child, td:last-child { width: 18%; text-align: right; }
+  .description small { display: block; margin-top: 3px; color: #475569; font-size: 9px; line-height: 1.35; }
+  .exchange .description strong { color: #9a3412; }
+  .totals-wrap { display: flex; align-items: center; gap: 24px; margin-top: 16px; }
+  .paid-stamp { flex: 0 0 155px; padding: 14px 8px; transform: rotate(-8deg); border: 2px solid #0369a1; color: #0369a1; text-align: center; }
+  .paid-stamp strong { display: block; font-size: 14px; letter-spacing: 1px; }
+  .paid-stamp span { display: block; margin-top: 4px; font-size: 9px; font-weight: bold; }
+  .totals { flex: 1; font-size: 11px; }
+  .totals div { display: flex; justify-content: space-between; padding: 5px 0; }
+  .grand-total { margin-top: 4px; border-top: 2px solid #1683db; border-bottom: 1px solid #bfdbfe; font-size: 16px; font-weight: bold; }
+  .balance-due { font-weight: bold; }
+  .footer { margin-top: 18px; padding-top: 14px; border-top: 1px solid #bfdbfe; color: #153957; text-align: center; font-size: 9px; font-weight: bold; }
+  @media screen { body { max-width: 850px; margin: 16px auto; } }
 </style></head>
 <body>
-  <header class="header">
-    ${logo}
-    <h1>${escapeHtml(settings.shopName || 'Sri Golds')}</h1>
-    <div class="shop-meta">
-      ${settings.address ? `${escapeHtml(settings.address)}<br />` : ''}
-      ${settings.gstNumber ? `GSTIN: ${escapeHtml(settings.gstNumber)}<br />` : ''}
-      ${[settings.phone, settings.email].filter(Boolean).map(escapeHtml).join(' · ')}
+  <main class="receipt">
+    ${logo ? `<img class="watermark" src="${escapeHtml(logoUrl)}" alt="" />` : ''}
+    <div class="content">
+      <header class="header">
+        ${logo}
+        <div class="shop-info">
+          <h1>${escapeHtml(settings.shopName || 'Sri Golds')}</h1>
+          <div class="shop-meta">
+            ${settings.address ? `${escapeHtml(settings.address)}<br />` : ''}
+            ${settings.gstNumber ? `GSTIN: ${escapeHtml(settings.gstNumber)}<br />` : ''}
+            ${[settings.phone, settings.email].filter(Boolean).map(escapeHtml).join(' · ')}
+          </div>
+        </div>
+        <div class="bill-number">Bill No. ${escapeHtml(invoiceNumber)}</div>
+      </header>
+      <div class="invoice-title">INVOICE</div>
+      <section class="payment-meta">
+        <span>Payment</span>
+        <strong>${escapeHtml(paymentType)}</strong>
+        <span>Payment Method</span>
+        <strong class="right">${escapeHtml(paymentMethod)}</strong>
+      </section>
+      <section>
+        <h2 class="section-title">PARTY DETAILS</h2>
+        <div class="party-row">
+          <div class="party-field"><span>Date:</span><strong>${escapeHtml(formatDate(bill.created_at))}</strong></div>
+          <div class="party-field"><span>Cell:</span><strong>${escapeHtml(getText(customer, 'phone', 'mobile'))}</strong></div>
+        </div>
+        <div class="party-row single">
+          <div class="party-field"><span>Party Name:</span><strong>${escapeHtml(getText(customer, 'name', 'full_name'))}</strong></div>
+        </div>
+        <div class="party-row single">
+          <div class="party-field"><span>Party Address:</span><strong>${escapeHtml(getText(customer, 'address'))}</strong></div>
+        </div>
+        ${customer.email ? `<div class="party-row single"><div class="party-field"><span>Party Mail ID:</span><strong>${escapeHtml(customer.email)}</strong></div></div>` : ''}
+      </section>
+      <table><thead><tr>
+        <th>S.No.</th><th>DESCRIPTION OF GOODS</th><th>RATE</th><th>QTY</th><th>AMOUNT</th>
+      </tr></thead><tbody>${itemRows}</tbody></table>
+      <section class="totals-wrap">
+        ${paidAmount > 0 && balanceDue <= 0 ? '<div class="paid-stamp"><strong>PAID</strong><span>PAID IN FULL</span></div>' : ''}
+        <div class="totals">
+          <div><span>Sub-Total</span><strong>${formatCurrency(subtotal)}</strong></div>
+          ${extraTotals}
+          <div><span>GST</span><strong>${formatCurrency(gst)}</strong></div>
+          <div class="grand-total"><span>Total</span><strong>${formatCurrency(total)}</strong></div>
+          <div><span>Paid</span><strong>${formatCurrency(paidAmount)}</strong></div>
+          <div class="balance-due"><span>Balance Due</span><strong>${formatCurrency(balanceDue)}</strong></div>
+        </div>
+      </section>
+      ${settings.footerMessage ? `<footer class="footer">${escapeHtml(settings.footerMessage)}</footer>` : ''}
     </div>
-  </header>
-  <section class="invoice-meta">
-    <div>Invoice No: <strong>${escapeHtml(invoiceNumber)}</strong></div>
-    <div class="right">Date: ${escapeHtml(formatDate(bill.created_at))}<br />Payment Type: ${escapeHtml(paymentType)}<br />Payment Method: ${escapeHtml(paymentMethod)}</div>
-  </section>
-  <h2>Customer</h2>
-  <div class="customer">
-    <strong>${escapeHtml(getText(customer, 'name', 'full_name'))}</strong><br />
-    ${escapeHtml(getText(customer, 'phone', 'mobile'))}<br />
-    ${customer.email ? `${escapeHtml(customer.email)}<br />` : ''}
-    ${escapeHtml(getText(customer, 'address'))}
-  </div>
-  <h2>Items</h2>
-  <table><thead><tr>
-    <th>S.No.</th><th>Item</th><th>Qty</th><th>Category</th><th>Metal</th><th>Purity</th>
-    <th>Making charge</th><th>Gross weight</th><th>Stone weight</th><th>Wastage</th>
-    <th>Net weight</th><th>Rate</th><th class="amount">Amount</th>
-  </tr></thead><tbody>${itemRows}</tbody></table>
-  <section class="totals">
-    <div><span>Sub-Total</span><strong>${formatCurrency(subtotal)}</strong></div>
-    ${extraTotals}
-    <div><span>GST</span><strong>${formatCurrency(gst)}</strong></div>
-    <div class="grand-total"><span>Total</span><strong>${formatCurrency(total)}</strong></div>
-    <div><span>Paid</span><strong>${formatCurrency(paidAmount)}</strong></div>
-    <div><span>Balance Due</span><strong>${formatCurrency(balanceDue)}</strong></div>
-  </section>
-  ${settings.footerMessage ? `<footer class="footer">${escapeHtml(settings.footerMessage)}</footer>` : ''}
+  </main>
 </body></html>`;
 }
