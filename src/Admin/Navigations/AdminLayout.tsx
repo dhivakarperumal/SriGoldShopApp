@@ -57,6 +57,7 @@ function AdminLayout({
     activeRoute !== 'enquiries' &&
     activeRoute !== 'fundManagement' &&
     activeRoute !== 'receipt' &&
+    activeRoute !== 'codeSettings' &&
     activeRoute !== 'reviews' &&
     activeRoute !== 'reports' &&
     activeRoute !== 'homeSections' &&

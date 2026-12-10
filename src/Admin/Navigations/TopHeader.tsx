@@ -46,6 +46,7 @@ export type AdminRoute =
   | 'enquiries'
   | 'fundManagement'
   | 'receipt'
+  | 'codeSettings'
   | 'reports'
   | 'homeSections'
   | 'reviews'

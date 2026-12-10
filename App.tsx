@@ -48,6 +48,7 @@ import StockDetails from './src/Admin/MorePages/StockDetails';
 import AllEnquries from './src/Admin/Enquries/AllEnquries';
 import FundManagement from './src/Admin/FundManagement/Fundmanegement';
 import Receipt from './src/Admin/MorePages/Receipt';
+import CodeSettings from './src/Admin/MorePages/CodeSettings';
 import Report from './src/Admin/MorePages/Report';
 import HomeSections from './src/Admin/MorePages/HomeSections';
 import ProductNames from './src/Admin/MorePages/ProductNames';
@@ -85,6 +86,7 @@ const ADMIN_BACK_ROUTES: Record<AdminRoute, AdminRoute | null> = {
   enquiries: 'more',
   fundManagement: 'more',
   receipt: 'more',
+  codeSettings: 'more',
   reports: 'more',
   homeSections: 'more',
   reviews: 'more',
@@ -494,6 +496,8 @@ function App() {
                           ? <FundManagement onBack={() => navigateAdmin('more')} />
                         : route === 'receipt'
                           ? <Receipt onBack={() => navigateAdmin('more')} />
+                            : route === 'codeSettings'
+                              ? <CodeSettings onBack={() => navigateAdmin('more')} />
                           : route === 'reports'
                             ? (
                               <Report
