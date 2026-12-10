@@ -5,7 +5,6 @@ import {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Modal,
   Pressable,
@@ -22,6 +21,7 @@ import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import { getProductImageUrl } from '../../utils/productImage';
 import AdminStatCard from '../Components/AdminStatCard';
+import AdminSkeleton from '../Components/AdminSkeleton';
 
 type Props = {
   onBack: () => void;
@@ -222,11 +222,22 @@ function StockDetails({ onBack }: Props) {
             />
           }
         >
-          <View className="mb-1 flex-row justify-between">
-            <AdminStatCard label="Products" value={products.length} icon="box" tone="green" columns={3} />
-            <AdminStatCard label="Low stock" value={lowStockCount} icon="alert" tone="blue" columns={3} />
-            <AdminStatCard label="Out of stock" value={outOfStockCount} icon="alert" tone="wine" columns={3} />
-          </View>
+          {isLoading ? (
+            <View className="mb-1 flex-row justify-between">
+              {[0, 1, 2].map(index => (
+                <AdminSkeleton
+                  key={index}
+                  className="mb-3 h-[108px] w-[31.5%] rounded-[18px]"
+                />
+              ))}
+            </View>
+          ) : (
+            <View className="mb-1 flex-row justify-between">
+              <AdminStatCard label="Products" value={products.length} icon="box" tone="green" columns={3} />
+              <AdminStatCard label="Low stock" value={lowStockCount} icon="alert" tone="blue" columns={3} />
+              <AdminStatCard label="Out of stock" value={outOfStockCount} icon="alert" tone="wine" columns={3} />
+            </View>
+          )}
 
           <TextInput
             value={search}
@@ -264,9 +275,31 @@ function StockDetails({ onBack }: Props) {
           </ScrollView>
 
           {isLoading ? (
-            <View className="items-center py-16">
-              <ActivityIndicator size="large" color="#004D40" />
-              <Text className="mt-3 text-sm text-slate-500">Loading stock…</Text>
+            <View className="gap-3">
+              {[0, 1, 2, 3].map(index => (
+                <View
+                  key={index}
+                  className="mb-3 gap-4 rounded-2xl border border-slate-200 bg-white p-4"
+                >
+                  <View className="flex-row items-start justify-between gap-3">
+                    <View className="flex-row flex-1 items-start gap-3">
+                      <AdminSkeleton className="h-16 w-16 rounded-xl" />
+                      <View className="flex-1 gap-2">
+                        <AdminSkeleton className="h-4 w-2/3 rounded" />
+                        <AdminSkeleton className="h-3 w-1/2 rounded" />
+                      </View>
+                    </View>
+                    <AdminSkeleton className="h-6 w-20 rounded-full" />
+                  </View>
+                  <View className="flex-row items-center justify-between border-t border-slate-100 pt-3">
+                    <View className="gap-2">
+                      <AdminSkeleton className="h-3 w-24 rounded" />
+                      <AdminSkeleton className="h-6 w-12 rounded" />
+                    </View>
+                    <AdminSkeleton className="h-10 w-28 rounded-xl" />
+                  </View>
+                </View>
+              ))}
             </View>
           ) : loadError ? (
             <View className="items-center rounded-2xl border border-rose-100 bg-white px-5 py-8">

@@ -6,7 +6,6 @@ import {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Modal,
   Pressable,
@@ -22,6 +21,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import AddEnquries, { type EnquiryRecord } from './AddEnquries';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import AdminStatCard from '../Components/AdminStatCard';
 
 type Props = {
@@ -301,12 +301,23 @@ function AllEnquries({ onBack }: Props) {
             />
           }
         >
-          <View className="mb-1 flex-row flex-wrap justify-between">
-            <AdminStatCard label="Total" value={stats.total} icon="message" tone="green" />
-            <AdminStatCard label="Pending" value={stats.pending} icon="clock" tone="blue" />
-            <AdminStatCard label="Responded" value={stats.responded} icon="check" tone="purple" />
-            <AdminStatCard label="Closed" value={stats.closed} icon="list" tone="wine" />
-          </View>
+          {isLoading ? (
+            <View className="mb-1 flex-row flex-wrap justify-between">
+              {[0, 1, 2, 3].map(index => (
+                <AdminSkeleton
+                  key={index}
+                  className="mb-3 h-[108px] w-[48.5%] rounded-[18px]"
+                />
+              ))}
+            </View>
+          ) : (
+            <View className="mb-1 flex-row flex-wrap justify-between">
+              <AdminStatCard label="Total" value={stats.total} icon="message" tone="green" />
+              <AdminStatCard label="Pending" value={stats.pending} icon="clock" tone="blue" />
+              <AdminStatCard label="Responded" value={stats.responded} icon="check" tone="purple" />
+              <AdminStatCard label="Closed" value={stats.closed} icon="list" tone="wine" />
+            </View>
+          )}
 
           <TextInput
             value={search}
@@ -347,9 +358,34 @@ function AllEnquries({ onBack }: Props) {
           </ScrollView>
 
           {isLoading ? (
-            <View className="items-center py-16">
-              <ActivityIndicator size="large" color="#004D40" />
-              <Text className="mt-3 text-sm text-slate-500">Loading enquiries…</Text>
+            <View className="gap-3">
+              {[0, 1, 2, 3].map(index => (
+                <View
+                  key={index}
+                  className="mb-3 gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+                >
+                  <View className="flex-row items-start justify-between gap-3">
+                    <View className="flex-1 gap-2">
+                      <AdminSkeleton className="h-4 w-2/3 rounded" />
+                      <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    </View>
+                    <AdminSkeleton className="h-6 w-24 rounded-full" />
+                  </View>
+                  <View className="flex-row items-center gap-3 rounded-xl bg-slate-50 p-3">
+                    <AdminSkeleton className="h-8 w-8 rounded-lg" />
+                    <View className="flex-1 gap-2">
+                      <AdminSkeleton className="h-3 w-2/3 rounded" />
+                      <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    </View>
+                  </View>
+                  <AdminSkeleton className="h-3 w-1/3 rounded" />
+                  <View className="flex-row justify-end gap-2 border-t border-slate-100 pt-3">
+                    <AdminSkeleton className="h-9 w-16 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-16 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-16 rounded-lg" />
+                  </View>
+                </View>
+              ))}
             </View>
           ) : loadError ? (
             <View className="items-center rounded-2xl border border-rose-100 bg-white px-5 py-8">

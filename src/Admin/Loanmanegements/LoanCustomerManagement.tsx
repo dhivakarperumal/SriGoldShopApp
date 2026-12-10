@@ -5,7 +5,6 @@ import {
   useState,
 } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -19,6 +18,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import PulseFab from '../Componets/PulseFab';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import AdminStatCard from '../Components/AdminStatCard';
 import CreateCustomers, { type LoanCustomer } from './CreateCustomers';
 import LoanCUstomerdetails from './LoanCUstomerdetails';
@@ -210,11 +210,22 @@ function LoanCustomerManagement({
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadCustomers(true)} tintColor="#004D40" />}
           keyboardShouldPersistTaps="handled"
         >
-          <View className="flex-row justify-between">
-            <AdminStatCard label="Total customers" value={customers.length} icon="users" tone="green" columns={3} />
-            <AdminStatCard label="KYC verified" value={verifiedCount} icon="check" tone="blue" columns={3} />
-            <AdminStatCard label="KYC pending" value={pendingCount} icon="clock" tone="purple" columns={3} />
-          </View>
+          {loading ? (
+            <View className="flex-row justify-between">
+              {[0, 1, 2].map(index => (
+                <AdminSkeleton
+                  key={index}
+                  className="h-[108px] w-[31.5%] rounded-[18px]"
+                />
+              ))}
+            </View>
+          ) : (
+            <View className="flex-row justify-between">
+              <AdminStatCard label="Total customers" value={customers.length} icon="users" tone="green" columns={3} />
+              <AdminStatCard label="KYC verified" value={verifiedCount} icon="check" tone="blue" columns={3} />
+              <AdminStatCard label="KYC pending" value={pendingCount} icon="clock" tone="purple" columns={3} />
+            </View>
+          )}
           <View className="gap-3 rounded-2xl border border-[#E8D39D] bg-[#FFFCF5] p-3 shadow-sm">
             <TextInput
               value={search}
@@ -240,9 +251,21 @@ function LoanCustomerManagement({
           </View>
 
           {loading ? (
-            <View className="items-center rounded-2xl bg-white py-12">
-              <ActivityIndicator color="#004D40" />
-              <Text className="mt-3 text-sm text-slate-500">Loading loan customers…</Text>
+            <View className="gap-3">
+              {[0, 1, 2].map(index => (
+                <View
+                  key={index}
+                  className="flex-row items-start rounded-2xl border border-[#E8D39D] bg-[#FFFDF8] p-4"
+                >
+                  <AdminSkeleton className="mr-3 h-16 w-16 rounded-full" />
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-4 w-2/3 rounded" />
+                    <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    <AdminSkeleton className="h-3 w-3/4 rounded" />
+                  </View>
+                  <AdminSkeleton className="h-6 w-16 rounded-full" />
+                </View>
+              ))}
             </View>
           ) : loadError ? (
             <View className="items-center rounded-2xl border border-rose-100 bg-white px-5 py-8">

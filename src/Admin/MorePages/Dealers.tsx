@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 
 type Props = { onBack: () => void; onAddDealer: () => void };
 type DealerCategory = { id: string | number; name: string; active?: boolean };
@@ -324,14 +325,22 @@ function Dealers({ onBack, onAddDealer }: Props) {
           />
         }
       >
-        <View className="flex-row flex-wrap justify-between gap-y-3">
-          <SummaryCard label="Active dealers" value={summary?.dealers?.active ?? '—'} color="#047857" />
-          <SummaryCard label="Supplier payables" value={summary ? currency(summary.payables) : '—'} color="#B7791F" />
-          <SummaryCard label="Dealer receivables" value={summary ? currency(summary.receivables) : '—'} color="#0369A1" />
-          <SummaryCard label="Purchases this month" value={summary ? currency(summary.purchases_this_month) : '—'} color="#C2410C" />
-          <SummaryCard label="Overdue invoices" value={summary ? `${summary.overdue?.count ?? 0} · ${currency(summary.overdue?.amount)}` : '—'} color="#BE123C" />
-          <SummaryCard label="Open job orders" value={summary?.pending_jobs ?? '—'} color="#0F766E" />
-        </View>
+        {loading ? (
+          <View className="flex-row flex-wrap justify-between gap-y-3">
+            {[0, 1, 2, 3, 4, 5].map(index => (
+              <AdminSkeleton key={index} className="h-24 w-[48%] rounded-2xl" />
+            ))}
+          </View>
+        ) : (
+          <View className="flex-row flex-wrap justify-between gap-y-3">
+            <SummaryCard label="Active dealers" value={summary?.dealers?.active ?? '—'} color="#047857" />
+            <SummaryCard label="Supplier payables" value={summary ? currency(summary.payables) : '—'} color="#B7791F" />
+            <SummaryCard label="Dealer receivables" value={summary ? currency(summary.receivables) : '—'} color="#0369A1" />
+            <SummaryCard label="Purchases this month" value={summary ? currency(summary.purchases_this_month) : '—'} color="#C2410C" />
+            <SummaryCard label="Overdue invoices" value={summary ? `${summary.overdue?.count ?? 0} · ${currency(summary.overdue?.amount)}` : '—'} color="#BE123C" />
+            <SummaryCard label="Open job orders" value={summary?.pending_jobs ?? '—'} color="#0F766E" />
+          </View>
+        )}
 
         <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-3">
           <TextInput
@@ -381,9 +390,36 @@ function Dealers({ onBack, onAddDealer }: Props) {
         ) : null}
 
         {loading ? (
-          <View className="items-center rounded-2xl border border-slate-200 bg-white py-12">
-            <ActivityIndicator size="large" color="#004D40" />
-            <Text className="mt-3 text-sm text-slate-500">Loading dealers…</Text>
+          <View className="gap-3">
+            {[0, 1, 2].map(index => (
+              <View
+                key={index}
+                className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+              >
+                <View className="flex-row items-start justify-between gap-3">
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-4 w-2/3 rounded" />
+                    <AdminSkeleton className="h-3 w-1/2 rounded" />
+                  </View>
+                  <AdminSkeleton className="h-6 w-16 rounded-full" />
+                </View>
+                <View className="gap-2 border-t border-slate-100 pt-3">
+                  <AdminSkeleton className="h-3 w-1/3 rounded" />
+                  <AdminSkeleton className="h-3 w-2/3 rounded" />
+                </View>
+                <View className="flex-row items-center justify-between border-t border-slate-100 pt-3">
+                  <View className="gap-2">
+                    <AdminSkeleton className="h-3 w-16 rounded" />
+                    <AdminSkeleton className="h-3 w-20 rounded" />
+                  </View>
+                  <View className="gap-2">
+                    <AdminSkeleton className="h-3 w-16 rounded" />
+                    <AdminSkeleton className="h-3 w-20 rounded" />
+                  </View>
+                  <AdminSkeleton className="h-9 w-16 rounded-lg" />
+                </View>
+              </View>
+            ))}
           </View>
         ) : dealers.length ? (
           <View className="gap-3">
