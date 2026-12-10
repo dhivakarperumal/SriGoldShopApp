@@ -14,6 +14,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminStatCard from '../Components/AdminStatCard';
 
 type Props = { onBack: () => void; onAddDealer: () => void };
 type DealerCategory = { id: string | number; name: string; active?: boolean };
@@ -325,58 +326,100 @@ function Dealers({ onBack, onAddDealer }: Props) {
           />
         }
       >
+        <View className="mb-1">
+          <Text className="text-lg font-bold text-slate-900">Dealer overview</Text>
+          <Text className="mt-0.5 text-xs text-muted">Track balances and activity at a glance</Text>
+        </View>
+
         {loading ? (
-          <View className="flex-row flex-wrap justify-between gap-y-3">
+          <View className="flex-row flex-wrap justify-between">
             {[0, 1, 2, 3, 4, 5].map(index => (
-              <AdminSkeleton key={index} className="h-24 w-[48%] rounded-2xl" />
+              <View
+                key={index}
+                className="mb-3 h-[108px] w-[48.5%] justify-between rounded-[18px] border-2 border-[#E6BF5A] bg-[#063D32] p-3"
+              >
+                <View className="flex-row items-center">
+                  <AdminSkeleton className="mr-2 h-6 w-1 rounded-full bg-[#416A5E]" />
+                  <AdminSkeleton className="h-3 w-2/3 rounded bg-[#416A5E]" />
+                </View>
+                <AdminSkeleton className="h-7 w-1/2 rounded bg-[#416A5E]" />
+              </View>
             ))}
           </View>
         ) : (
-          <View className="flex-row flex-wrap justify-between gap-y-3">
-            <SummaryCard label="Active dealers" value={summary?.dealers?.active ?? '—'} color="#047857" />
-            <SummaryCard label="Supplier payables" value={summary ? currency(summary.payables) : '—'} color="#B7791F" />
-            <SummaryCard label="Dealer receivables" value={summary ? currency(summary.receivables) : '—'} color="#0369A1" />
-            <SummaryCard label="Purchases this month" value={summary ? currency(summary.purchases_this_month) : '—'} color="#C2410C" />
-            <SummaryCard label="Overdue invoices" value={summary ? `${summary.overdue?.count ?? 0} · ${currency(summary.overdue?.amount)}` : '—'} color="#BE123C" />
-            <SummaryCard label="Open job orders" value={summary?.pending_jobs ?? '—'} color="#0F766E" />
+          <View className="flex-row flex-wrap justify-between">
+            <AdminStatCard label="Active dealers" value={summary?.dealers?.active ?? '—'} icon="users" tone="green" />
+            <AdminStatCard label="Supplier payables" value={summary ? currency(summary.payables) : '—'} icon="debit" tone="blue" />
+            <AdminStatCard label="Dealer receivables" value={summary ? currency(summary.receivables) : '—'} icon="credit" tone="purple" />
+            <AdminStatCard label="Purchases this month" value={summary ? currency(summary.purchases_this_month) : '—'} icon="gold" tone="teal" />
+            <AdminStatCard
+              label="Overdue invoices"
+              value={summary ? `${summary.overdue?.count ?? 0} · ${currency(summary.overdue?.amount)}` : '—'}
+              icon="alert"
+              tone="wine"
+            />
+            <AdminStatCard label="Open job orders" value={summary?.pending_jobs ?? '—'} icon="list" tone="green" />
           </View>
         )}
 
-        <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-          <TextInput
-            value={search}
-            onChangeText={value => {
-              setPage(1);
-              setSearch(value);
-            }}
-            placeholder="Search dealer, code, contact, or phone"
-            placeholderTextColor="#94A3B8"
-            autoCapitalize="none"
-            className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800"
-            accessibilityLabel="Search dealers"
-          />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row gap-2">
-            {FILTERS.map(filter => {
-              const selected = status === filter;
-              return (
-                <Pressable
-                  key={filter}
-                  onPress={() => {
-                    setPage(1);
-                    setStatus(filter);
-                  }}
-                  className={`rounded-full border px-4 py-2 ${
-                    selected ? 'border-primary bg-primary' : 'border-slate-200 bg-white'
-                  }`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`Filter dealers ${filter}`}
-                >
-                  <Text className={`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>{filter}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+        <View className="gap-3 rounded-2xl border border-[#e8d8b3] bg-white p-4 shadow-sm">
+          <View>
+            <Text className="text-sm font-extrabold text-slate-900">Find a dealer</Text>
+            <Text className="mt-0.5 text-[10px] text-slate-500">Search records or filter by status</Text>
+          </View>
+          <View className="flex-row items-center rounded-xl border border-slate-200 bg-[#fffdf8] px-3">
+            <Text className="mr-2 text-base text-[#80601e]">⌕</Text>
+            <TextInput
+              value={search}
+              onChangeText={value => {
+                setPage(1);
+                setSearch(value);
+              }}
+              placeholder="Dealer, code, contact, or phone"
+              placeholderTextColor="#94A3B8"
+              autoCapitalize="none"
+              className="h-11 flex-1 text-sm text-slate-800"
+              accessibilityLabel="Search dealers"
+            />
+            {search ? (
+              <Pressable
+                onPress={() => {
+                  setPage(1);
+                  setSearch('');
+                }}
+                className="px-1"
+                accessibilityRole="button"
+                accessibilityLabel="Clear dealer search"
+              >
+                <Text className="text-base text-slate-400">×</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Status</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row gap-2">
+              {FILTERS.map(filter => {
+                const selected = status === filter;
+                return (
+                  <Pressable
+                    key={filter}
+                    onPress={() => {
+                      setPage(1);
+                      setStatus(filter);
+                    }}
+                    className={`rounded-full border px-3.5 py-2 ${
+                      selected ? 'border-primary bg-primary' : 'border-slate-200 bg-white'
+                    }`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`Filter dealers ${filter}`}
+                  >
+                    <Text className={`text-xs font-bold ${selected ? 'text-white' : 'text-slate-700'}`}>{filter}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
         </View>
 
         {error ? (
@@ -471,48 +514,50 @@ function Dealers({ onBack, onAddDealer }: Props) {
   );
 }
 
-function SummaryCard({ label, value, color }: { label: string; value: string | number; color: string }) {
-  return (
-    <View className="min-h-[96px] w-[48%] justify-center rounded-2xl border bg-white p-3" style={{ borderColor: `${color}40` }}>
-      <Text className="text-[11px] font-semibold text-slate-500">{label}</Text>
-      <Text className="mt-1 text-base font-extrabold text-slate-900" numberOfLines={1}>{value}</Text>
-    </View>
-  );
-}
-
 function DealerCard({ dealer, onEdit }: { dealer: Dealer; onEdit: () => void }) {
   const active = dealer.status === 'Active';
   return (
-    <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-      <View className="flex-row items-start justify-between gap-3">
-        <View className="min-w-0 flex-1">
-          <Text className="text-base font-extrabold text-primary-dark" numberOfLines={1}>{dealer.name}</Text>
-          <Text className="mt-1 text-[10px] font-semibold text-slate-500">
-            {dealer.dealer_code || 'Dealer'} · {dealer.category_name || 'Uncategorized'}
+    <View className="overflow-hidden rounded-2xl border border-[#e8d8b3] bg-white shadow-sm">
+      <View className="h-1 bg-primary" />
+      <View className="gap-3 p-4">
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="min-w-0 flex-1 flex-row items-center">
+            <View className="mr-3 h-11 w-11 items-center justify-center rounded-xl border border-[#eadfc5] bg-[#fff8e8]">
+              <Text className="text-base font-extrabold text-[#80601e]">{dealer.name.trim().charAt(0).toUpperCase() || 'D'}</Text>
+            </View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-base font-extrabold text-primary-dark" numberOfLines={1}>{dealer.name}</Text>
+              <Text className="mt-1 text-[10px] font-semibold text-slate-500" numberOfLines={1}>
+                {dealer.dealer_code || 'Dealer'} · {dealer.category_name || 'Uncategorized'}
+              </Text>
+            </View>
+          </View>
+          <Text className={`rounded-full border px-2.5 py-1 text-[10px] font-extrabold ${
+            active ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-100 text-slate-600'
+          }`}>{dealer.status || 'Unknown'}</Text>
+        </View>
+        <View className="rounded-xl border border-slate-100 bg-[#f8faf9] px-3 py-2.5">
+          <Text className="text-xs font-semibold text-slate-700">{dealer.contact_person || 'Contact unavailable'}</Text>
+          <Text className="mt-1 text-[11px] leading-4 text-slate-500">
+            {[dealer.phone, dealer.email].filter(Boolean).join(' · ') || 'No contact details'}
           </Text>
         </View>
-        <Text className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
-          active ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'
-        }`}>{dealer.status || 'Unknown'}</Text>
-      </View>
-      <View className="border-t border-slate-100 pt-3">
-        <Text className="text-xs font-semibold text-slate-700">{dealer.contact_person || 'Contact unavailable'}</Text>
-        <Text className="mt-1 text-xs text-slate-500">
-          {[dealer.phone, dealer.email].filter(Boolean).join(' · ') || 'No contact details'}
-        </Text>
-      </View>
-      <View className="flex-row items-center justify-between border-t border-slate-100 pt-3">
-        <View>
-          <Text className="text-[10px] text-slate-500">Payable</Text>
-          <Text className="mt-0.5 text-xs font-extrabold text-slate-800">{currency(dealer.payable_balance)}</Text>
+        <View className="flex-row items-center gap-2">
+          <View className="min-w-0 flex-1 rounded-xl border border-[#eee2c7] bg-[#fffdf8] px-3 py-2">
+            <Text className="text-[10px] text-slate-500">Payable</Text>
+            <Text className="mt-0.5 text-xs font-extrabold text-primary-dark" numberOfLines={1}>{currency(dealer.payable_balance)}</Text>
+          </View>
+          <View className="min-w-0 flex-1 rounded-xl border border-emerald-100 bg-emerald-50/60 px-3 py-2">
+            <Text className="text-[10px] text-slate-500">Receivable</Text>
+            <Text className="mt-0.5 text-xs font-extrabold text-primary-dark" numberOfLines={1}>{currency(dealer.receivable_balance)}</Text>
+          </View>
         </View>
-        <View className="items-end">
-          <Text className="text-[10px] text-slate-500">Receivable</Text>
-          <Text className="mt-0.5 text-xs font-extrabold text-slate-800">{currency(dealer.receivable_balance)}</Text>
+        <View className="flex-row justify-end border-t border-slate-100 pt-3">
+          <Pressable onPress={onEdit} className="flex-row items-center rounded-lg border border-[#d6b66e] bg-primary px-4 py-2.5" accessibilityRole="button" accessibilityLabel={`Edit ${dealer.name}`}>
+            <Text className="text-xs font-bold text-white">Edit dealer</Text>
+            <Text className="ml-2 text-sm font-bold text-accent-light">›</Text>
+          </Pressable>
         </View>
-        <Pressable onPress={onEdit} className="rounded-lg bg-primary px-4 py-2" accessibilityRole="button" accessibilityLabel={`Edit ${dealer.name}`}>
-          <Text className="text-xs font-bold text-white">Edit</Text>
-        </Pressable>
       </View>
     </View>
   );
