@@ -893,9 +893,16 @@ function CustomerCard({
     .slice(0, 2)
     .map(part => part.charAt(0).toUpperCase())
     .join('') || 'C';
-  const statuses = [...new Set(
+  const allStatuses = [...new Set(
     Object.values(customer.sources).flatMap(summary => summary?.statuses || []),
-  )].filter(status => status.toLowerCase() !== 'verified');
+  )];
+  const accountStatus = allStatuses.find(status =>
+    ['active', 'inactive'].includes(status.toLowerCase()),
+  );
+  const statuses = allStatuses.filter(status =>
+    !['verified', 'active', 'inactive', 'paid', 'partially paid', 'unpaid']
+      .includes(status.toLowerCase()),
+  );
 
   return (
     <Pressable
@@ -906,7 +913,7 @@ function CustomerCard({
     >
       <View className="absolute bottom-0 left-0 top-0 w-1 bg-primary" />
       <View className="py-4 pl-5 pr-4">
-        <View className="flex-row items-center">
+        <View className="flex-row items-start">
           <View className="h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
             <Text className="text-xl font-extrabold text-primary">{initials}</Text>
           </View>
@@ -935,9 +942,15 @@ function CustomerCard({
               <Text className="mt-1 text-xs text-slate-500">No contact details</Text>
             ) : null}
           </View>
-          <View className="ml-2 rounded-full bg-emerald-100 px-2.5 py-1">
-            <Text className="text-[10px] font-extrabold text-emerald-900">#{index}</Text>
-          </View>
+          {accountStatus ? (
+            <View className={`ml-2 mt-0.5 rounded-full px-2.5 py-1 ${
+              accountStatus.toLowerCase() === 'active' ? 'bg-emerald-100' : 'bg-rose-100'
+            }`}>
+              <Text className={`text-[10px] font-extrabold ${
+                accountStatus.toLowerCase() === 'active' ? 'text-emerald-900' : 'text-rose-800'
+              }`}>{accountStatus}</Text>
+            </View>
+          ) : null}
         </View>
 
         {statuses.length ? (
