@@ -15,6 +15,27 @@ jest.mock('../src/api', () => ({
   API_BASE_URL: '',
 }));
 
+jest.mock('react-native-fs', () => ({
+  __esModule: true,
+  default: {
+    CachesDirectoryPath: '/tmp',
+    writeFile: jest.fn(),
+    exists: jest.fn(),
+    unlink: jest.fn(),
+    stat: jest.fn(),
+    readFile: jest.fn(),
+  },
+}));
+
+jest.mock('@react-native-documents/picker', () => ({
+  errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
+  isErrorWithCode: jest.fn(() => false),
+  keepLocalCopy: jest.fn(),
+  pick: jest.fn(),
+  saveDocuments: jest.fn(),
+  types: { xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+}));
+
 jest.mock('../src/Components/AppAlert', () => ({
   Alert: { alert: jest.fn() },
 }));
