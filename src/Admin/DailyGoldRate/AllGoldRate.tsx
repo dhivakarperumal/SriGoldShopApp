@@ -420,61 +420,53 @@ function AllGoldRate({ onBack, onAddRate, onEditRate, refreshKey = 0 }: Props) {
           )}
         </ScrollView>
 
-        <View className="absolute bottom-24 right-5 items-end">
-          <View className="h-14 w-14 items-center justify-center">
-            <Animated.View
-              pointerEvents="none"
-              className="absolute h-14 w-14 rounded-full bg-accent"
-              style={{
-                opacity: addButtonPulse.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.35, 0],
-                }),
-                transform: [
-                  {
-                    scale: addButtonPulse.interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [1, 1.22],
-                    }),
-                  },
-                ],
-              }}
-            />
+        {!historyOpen ? (
+          <View className="px-4 pb-4">
             <Pressable
-              className="h-14 w-14 items-center justify-center rounded-full border-2 border-accent-light bg-primary shadow-lg"
-              onPress={onAddRate}
+              onPress={() => setHistoryOpen(true)}
+              className="flex-row items-center justify-between rounded-xl border border-slate-200 bg-surface px-4 py-3"
               accessibilityRole="button"
-              accessibilityLabel="Add daily gold rates"
+              accessibilityState={{ expanded: false }}
             >
-              <Text className="text-2xl font-bold text-white">+</Text>
+              <View>
+                <Text className="text-sm font-extrabold text-slate-900">View Rate History</Text>
+                <Text className="mt-0.5 text-[10px] text-slate-500">
+                  Rate sets and audited changes
+                </Text>
+              </View>
+              <Text className="text-xl font-bold text-primary">+</Text>
             </Pressable>
           </View>
-        </View>
-
-        <View className="px-4 pb-4">
-          <Pressable
-            onPress={() => setHistoryOpen(open => !open)}
-            className="flex-row items-center justify-between rounded-xl border border-slate-200 bg-surface px-4 py-3"
-            accessibilityRole="button"
-            accessibilityState={{ expanded: historyOpen }}
-          >
-            <View>
-              <Text className="text-sm font-extrabold text-slate-900">
-                {historyOpen ? 'Hide Rate History' : 'View Rate History'}
-              </Text>
-              <Text className="mt-0.5 text-[10px] text-slate-500">
-                Rate sets and audited changes
-              </Text>
-            </View>
-            <Text className="text-xl font-bold text-primary">{historyOpen ? '−' : '+'}</Text>
-          </Pressable>
-        </View>
+        ) : null}
 
         {historyOpen ? (
-          <ScrollView
-            className="max-h-[45%] border-t border-slate-200 bg-background"
-            contentContainerClassName="gap-4 px-4 py-4"
-          >
+          <View className="absolute inset-0 z-40 justify-end">
+            <Pressable
+              className="absolute inset-0 bg-slate-950/50"
+              onPress={() => setHistoryOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Close rate history"
+            />
+            <View className="absolute inset-x-0 bottom-0 top-[18%] overflow-hidden rounded-t-[28px] border-t-2 border-[#D6B95E] bg-[#FFFDF7]">
+              <View className="flex-row items-center justify-between border-b border-[#E8D39D] px-4 pb-3 pt-4">
+                <View className="flex-1 pr-3">
+                  <Text className="text-lg font-extrabold text-[#064A36]">Rate history</Text>
+                  <Text className="mt-1 text-xs text-slate-500">Rate sets and audited changes</Text>
+                </View>
+                <Pressable
+                  onPress={() => setHistoryOpen(false)}
+                  className="h-10 w-10 items-center justify-center rounded-full bg-[#F0EAD9]"
+                  accessibilityRole="button"
+                  accessibilityLabel="Close rate history"
+                >
+                  <Text className="text-xl font-bold text-primary">×</Text>
+                </Pressable>
+              </View>
+              <ScrollView
+                className="flex-1"
+                contentContainerClassName="gap-4 px-4 py-4 pb-24"
+                showsVerticalScrollIndicator={false}
+              >
             {historyLoading ? (
               <View className="gap-3">
                 {[0, 1, 2].map(index => (
@@ -585,8 +577,41 @@ function AllGoldRate({ onBack, onAddRate, onEditRate, refreshKey = 0 }: Props) {
                 </View>
               </>
             )}
-          </ScrollView>
+              </ScrollView>
+            </View>
+          </View>
         ) : null}
+
+        <View className={`absolute ${historyOpen ? 'bottom-5' : 'bottom-24'} right-5 z-50 items-end`}>
+          <View className="h-14 w-14 items-center justify-center">
+            <Animated.View
+              pointerEvents="none"
+              className="absolute h-14 w-14 rounded-full bg-accent"
+              style={{
+                opacity: addButtonPulse.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.35, 0],
+                }),
+                transform: [
+                  {
+                    scale: addButtonPulse.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [1, 1.22],
+                    }),
+                  },
+                ],
+              }}
+            />
+            <Pressable
+              className="h-14 w-14 items-center justify-center rounded-full border-2 border-accent-light bg-primary shadow-lg"
+              onPress={onAddRate}
+              accessibilityRole="button"
+              accessibilityLabel="Add daily gold rates"
+            >
+              <Text className="text-2xl font-bold text-white">+</Text>
+            </Pressable>
+          </View>
+        </View>
       </SafeAreaView>
     </View>
   );
