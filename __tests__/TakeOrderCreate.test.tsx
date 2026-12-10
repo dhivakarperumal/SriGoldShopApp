@@ -1,0 +1,92 @@
+import React from 'react';
+import ReactTestRenderer, { act } from 'react-test-renderer';
+import { Text } from 'react-native';
+import api from '../src/api';
+import TakeOrderCreate from '../src/Admin/MorePages/TakeOrderCreate';
+
+jest.mock('../src/api', () => ({
+  __esModule: true,
+  default: {
+    get: jest.fn(),
+    post: jest.fn(),
+    put: jest.fn(),
+  },
+}));
+
+jest.mock('../src/Components/AppAlert', () => ({
+  Alert: { alert: jest.fn() },
+}));
+
+jest.mock('../src/utils/productImage', () => ({
+  getProductImageUrl: jest.fn(() => ''),
+}));
+
+const products = [
+  {
+    id: 1,
+    name: 'Gold Necklace',
+    product_code: 'GL-001',
+    status: 'Active',
+    final_selling_price: 5000,
+  },
+  {
+    id: 2,
+    name: 'Silver Ring',
+    product_code: 'SL-002',
+    status: 'Active',
+    final_selling_price: 1500,
+  },
+];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (api.get as jest.Mock).mockImplementation((path: string) => {
+    if (path === '/products/mine') {
+      return Promise.resolve({
+        data: { products, pagination: { totalPages: 1 } },
+      });
+    }
+    if (path === '/gold-rates/current') {
+      return Promise.resolve({ data: { rates: [] } });
+    }
+    if (path === '/customers') return Promise.resolve({ data: [] });
+    return Promise.resolve({ data: [] });
+  });
+});
+
+test('confirms an added product in its card and order feedback', async () => {
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <TakeOrderCreate onBack={jest.fn()} onCreated={jest.fn()} />,
+    );
+  });
+
+  expect(
+    renderer.root.findByProps({
+      accessibilityLabel: 'Add Silver Ring to take order',
+    }),
+  ).toBeTruthy();
+  const addButton = renderer.root.findByProps({
+    accessibilityLabel: 'Add Gold Necklace to take order',
+  });
+  act(() => addButton.props.onPress());
+
+  expect(
+    renderer.root.findByProps({
+      accessibilityLabel: 'Added Gold Necklace to take order, quantity 1',
+    }),
+  ).toBeTruthy();
+  expect(
+    renderer.root.findAllByType(Text).some(
+      node => node.props.children === '✓ Gold Necklace added to order',
+    ),
+  ).toBe(true);
+  expect(
+    renderer.root.findAllByType(Text).some(
+      node => node.props.children === '✓ Added · 1',
+    ),
+  ).toBe(true);
+
+  act(() => renderer.unmount());
+});

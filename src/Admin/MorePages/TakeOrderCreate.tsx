@@ -274,6 +274,7 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
   const [ratesError, setRatesError] = useState('');
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>(() => getInitialCart(initialOrder));
+  const [addedProductFeedback, setAddedProductFeedback] = useState<{ name: string } | null>(null);
   const [customer, setCustomer] = useState<CustomerForm>(() => getInitialCustomer(initialOrder));
   const [gstIncluded, setGstIncluded] = useState(Boolean(initialOrder?.gst_included));
   const [gstRate, setGstRate] = useState(String(initialOrder?.gst_rate ?? 0));
@@ -353,6 +354,12 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
+
+  useEffect(() => {
+    if (!addedProductFeedback) return;
+    const timeout = setTimeout(() => setAddedProductFeedback(null), 2500);
+    return () => clearTimeout(timeout);
+  }, [addedProductFeedback]);
 
   useEffect(() => {
     let active = true;
@@ -510,6 +517,7 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
         net_gold_weight: product.net_gold_weight,
       }];
     });
+    setAddedProductFeedback({ name: product.name || 'Product' });
   };
 
   const updateQuantity = (itemId: string, quantity: number) => {
@@ -725,6 +733,19 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
                 {loadingProducts ? 'Loading products…' : `${filteredProducts.length} products · Pre-orders are not limited by stock`}
               </Text>
             </View>
+            {addedProductFeedback ? (
+              <View
+                className="flex-row items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5"
+                accessibilityLiveRegion="polite"
+              >
+                <Text className="text-xs font-bold text-emerald-800">
+                  ✓ {addedProductFeedback.name} added to order
+                </Text>
+                <Text className="text-[10px] font-semibold text-emerald-700">
+                  {itemCount} item{itemCount === 1 ? '' : 's'}
+                </Text>
+              </View>
+            ) : null}
             {productsError ? (
               <View className="rounded-xl border border-rose-200 bg-rose-50 p-4">
                 <Text className="text-xs font-bold text-rose-800">{productsError}</Text>
@@ -733,57 +754,81 @@ function TakeOrderCreate({ onBack, onCreated, initialOrder }: Props) {
                 </Pressable>
               </View>
             ) : loadingProducts ? (
-              <View className="gap-3">
+              <View className="flex-row flex-wrap justify-between">
                 {[0, 1, 2, 3].map(index => (
-                  <View key={index} className="flex-row gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-                    <AdminSkeleton className="h-20 w-20 rounded-xl" />
-                    <View className="flex-1 gap-2">
-                      <AdminSkeleton className="h-4 w-2/3 rounded" />
-                      <AdminSkeleton className="h-3 w-1/2 rounded" />
-                      <AdminSkeleton className="h-8 w-full rounded" />
+                  <View key={index} className="mb-3 w-[48%] rounded-2xl border border-slate-200 bg-white p-2.5">
+                    <AdminSkeleton className="h-24 w-full rounded-xl" />
+                    <View className="mt-2 gap-2">
+                      <AdminSkeleton className="h-4 w-4/5 rounded" />
+                      <AdminSkeleton className="h-3 w-3/5 rounded" />
+                      <AdminSkeleton className="h-8 w-full rounded-lg" />
                     </View>
                   </View>
                 ))}
               </View>
             ) : filteredProducts.length ? (
-              filteredProducts.map(product => {
-                const price = getProductPrice(product, rates);
-                const available = product.status === 'Active' && price.price !== null;
-                const image = getProductImageUrl(product);
-                return (
-                  <View key={String(product.id)} className="flex-row gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
-                    <View className="h-20 w-20 items-center justify-center overflow-hidden rounded-xl bg-amber-50">
-                      {image ? (
-                        <Image source={{ uri: image }} className="h-full w-full" resizeMode="cover" />
-                      ) : (
-                        <Text className="text-2xl font-black text-amber-800">{(product.name || 'P').slice(0, 1)}</Text>
-                      )}
-                    </View>
-                    <View className="flex-1 justify-between">
-                      <View>
-                        <Text className="text-sm font-extrabold text-slate-900" numberOfLines={1}>{product.name || 'Unnamed product'}</Text>
-                        <Text className="mt-0.5 text-[10px] text-slate-500">
-                          ID {product.product_code || product.id} · {[product.metal_type, product.purity].filter(Boolean).join(' / ') || product.category || 'Product'}
+              <View className="flex-row flex-wrap justify-between">
+                {filteredProducts.map(product => {
+                  const price = getProductPrice(product, rates);
+                  const available = product.status === 'Active' && price.price !== null;
+                  const image = getProductImageUrl(product);
+                  const cartItem = cart.find(item => item.product_id === Number(product.id));
+                  return (
+                    <View
+                      key={String(product.id)}
+                      className="mb-3 w-[48%] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+                    >
+                      <View className="h-24 w-full items-center justify-center overflow-hidden bg-amber-50">
+                        {image ? (
+                          <Image source={{ uri: image }} className="h-full w-full" resizeMode="cover" />
+                        ) : (
+                          <Text className="text-3xl font-black text-amber-800">{(product.name || 'P').slice(0, 1)}</Text>
+                        )}
+                      </View>
+                      <View className="flex-1 p-2.5">
+                        <Text className="text-xs font-extrabold text-slate-900" numberOfLines={2}>
+                          {product.name || 'Unnamed product'}
                         </Text>
-                        <Text className="mt-1 text-xs font-black text-emerald-800">
+                        <Text className="mt-1 text-[9px] text-slate-500" numberOfLines={1}>
+                          ID {product.product_code || product.id}
+                        </Text>
+                        <Text className="mt-1 text-[10px] font-semibold text-slate-600" numberOfLines={2}>
+                          {[product.metal_type, product.purity].filter(Boolean).join(' / ') || product.category || 'Product'}
+                        </Text>
+                        <Text className={`mt-1 text-xs font-black ${price.price === null ? 'text-rose-700' : 'text-emerald-800'}`} numberOfLines={2}>
                           {price.price === null ? price.error || 'Price unavailable' : formatCurrency(price.price)}
                         </Text>
+                        <Pressable
+                          onPress={() => addProduct(product)}
+                          disabled={!available}
+                          className={`mt-3 min-h-9 flex-row items-center justify-center rounded-lg px-2 py-2 ${
+                            !available
+                              ? 'bg-slate-300'
+                              : cartItem
+                                ? 'border border-emerald-200 bg-emerald-50'
+                                : 'bg-primary'
+                          }`}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: !available, selected: Boolean(cartItem) }}
+                          accessibilityLabel={
+                            cartItem
+                              ? `Added ${product.name || 'product'} to take order, quantity ${cartItem.quantity}`
+                              : `Add ${product.name || 'product'} to take order`
+                          }
+                        >
+                          <Text className={`text-[10px] font-bold ${
+                            available && cartItem ? 'text-emerald-800' : 'text-white'
+                          }`}>
+                            {!available
+                              ? product.status !== 'Active' ? 'Inactive' : 'Unavailable'
+                              : cartItem ? `✓ Added · ${cartItem.quantity}` : '＋ Add'}
+                          </Text>
+                        </Pressable>
                       </View>
-                      <Pressable
-                        onPress={() => addProduct(product)}
-                        disabled={!available}
-                        className={`mt-2 self-start rounded-lg px-3 py-2 ${available ? 'bg-primary' : 'bg-slate-300'}`}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Add ${product.name || 'product'} to take order`}
-                      >
-                        <Text className="text-[10px] font-bold text-white">
-                          {product.status !== 'Active' ? 'Inactive' : '＋ Add'}
-                        </Text>
-                      </Pressable>
                     </View>
-                  </View>
-                );
-              })
+                  );
+                })}
+              </View>
             ) : (
               <View className="rounded-2xl border border-dashed border-slate-300 bg-white p-8">
                 <Text className="text-center text-sm font-bold text-slate-700">No products found</Text>
