@@ -1013,19 +1013,15 @@ function CustomerDetails({
   const totalAmount = records.reduce((sum, record) => sum + (record.totalAmount || 0), 0);
   const paidAmount = records.reduce((sum, record) => sum + (record.paidAmount || 0), 0);
   const balanceDue = records.reduce((sum, record) => sum + (record.balanceDue || 0), 0);
+  const customerStatuses = [...new Set(
+    Object.values(customer.sources).flatMap(summary => summary?.statuses || []),
+  )];
+  const accountStatus = customerStatuses.find(status =>
+    ['active', 'inactive'].includes(status.toLowerCase()),
+  );
 
   return (
     <ScrollView className="flex-1" contentContainerClassName="gap-4 px-4 pb-24 pt-4">
-      <View className="rounded-2xl bg-primary p-4">
-        <Text className="text-[10px] font-bold uppercase tracking-[2px] text-emerald-200">
-          Customer Details
-        </Text>
-        <Text className="mt-1 text-xl font-black text-white">{customer.name || 'Customer'}</Text>
-        <Text className="mt-1 text-xs text-emerald-50/80">
-          {[customer.phone, customer.email].filter(Boolean).join(' · ') || 'No contact details'}
-        </Text>
-      </View>
-
       <View className="flex-row flex-wrap justify-between">
         <DirectoryStatCard label="Data Sources" value={visibleSources.length} icon="users" tone="green" />
         <DirectoryStatCard
@@ -1055,31 +1051,24 @@ function CustomerDetails({
       </ScrollView>
 
       {activeSource === 'overview' ? (
-        <View className="gap-3">
+        <View className="gap-4">
+          <CustomerProfileCard customer={customer} accountStatus={accountStatus} />
+          <View className="flex-row items-end justify-between px-1">
+            <View>
+              <Text className="text-base font-extrabold text-slate-900">Activity by source</Text>
+              <Text className="mt-0.5 text-xs text-slate-500">Choose a section to see its records.</Text>
+            </View>
+            <Text className="text-xs font-bold text-emerald-800">{visibleSources.length} sources</Text>
+          </View>
           {visibleSources.map(source => {
             const summary = customer.sources[source];
             if (!summary) return null;
-            return (
-              <Pressable
-                key={source}
-                className="rounded-2xl border border-slate-200 bg-surface p-4"
-                onPress={() => onChangeSource(source)}
-                accessibilityRole="button"
-              >
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-sm font-extrabold text-slate-900">{SOURCE_LABELS[source]}</Text>
-                  <Text className="text-xs font-bold text-emerald-800">{summary.records.length} records ›</Text>
-                </View>
-                <Text className="mt-2 text-xs text-slate-500">
-                  {summary.statuses.join(' · ') || 'No status'}
-                </Text>
-                {source === 'orders' || source === 'bills' ? (
-                  <Text className="mt-2 text-xs font-semibold text-slate-700">
-                    Total {formatCurrency(summary.totalAmount)} · Paid {formatCurrency(summary.paidAmount)} · Due {formatCurrency(summary.balanceDue)}
-                  </Text>
-                ) : null}
-              </Pressable>
-            );
+            return <CustomerSourceCard
+              key={source}
+              source={source}
+              summary={summary}
+              onPress={() => onChangeSource(source)}
+            />;
           })}
         </View>
       ) : (
@@ -1091,23 +1080,46 @@ function CustomerDetails({
                 <DirectoryStatCard label="Balance Due" value={formatCurrency(balanceDue)} icon="clock" tone="wine" />
             </View>
           ) : null}
+          <View className="flex-row items-end justify-between px-1">
+            <View>
+              <Text className="text-base font-extrabold text-slate-900">
+                {SOURCE_LABELS[activeSource]}
+              </Text>
+              <Text className="mt-0.5 text-xs text-slate-500">Customer records and activity</Text>
+            </View>
+            <Text className="text-xs font-bold text-emerald-800">{records.length} records</Text>
+          </View>
           {records.map((record, index) => (
-            <View key={`${record.key}-${index}`} className="rounded-2xl border border-slate-200 bg-surface p-4">
-              <View className="flex-row items-start justify-between gap-2">
-                <Text className="flex-1 text-sm font-extrabold text-slate-900">{record.record}</Text>
-                <Text className="text-[10px] font-semibold text-slate-400">{formatDate(record.date)}</Text>
-              </View>
-              <Text className="mt-1 text-xs font-semibold text-emerald-800">{record.status}</Text>
-              {record.paymentType ? (
-                <Text className="mt-1 text-xs text-slate-500">{record.paymentType}</Text>
-              ) : null}
-              {record.totalAmount !== undefined ? (
-                <View className="mt-3 flex-row flex-wrap gap-x-4 gap-y-1">
-                  <Text className="text-xs text-slate-600">Total {formatCurrency(record.totalAmount)}</Text>
-                  <Text className="text-xs text-slate-600">Paid {formatCurrency(record.paidAmount || 0)}</Text>
-                  <Text className="text-xs text-slate-600">Due {formatCurrency(record.balanceDue || 0)}</Text>
+            <View key={`${record.key}-${index}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <View className="h-1 bg-emerald-700" />
+              <View className="p-4">
+                <View className="flex-row items-start justify-between gap-3">
+                  <View className="min-w-0 flex-1">
+                    <Text className="text-sm font-extrabold text-slate-900" numberOfLines={1}>
+                      {record.record}
+                    </Text>
+                    <Text className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      {SOURCE_LABELS[activeSource]}
+                    </Text>
+                  </View>
+                  <Text className="text-xs font-semibold text-slate-500">{formatDate(record.date)}</Text>
                 </View>
-              ) : null}
+                <View className="mt-3 flex-row flex-wrap items-center gap-2">
+                  <View className="rounded-full bg-emerald-50 px-3 py-1.5">
+                    <Text className="text-[10px] font-bold text-emerald-800">{record.status}</Text>
+                  </View>
+                  {record.paymentType ? (
+                    <Text className="text-xs text-slate-500">{record.paymentType}</Text>
+                  ) : null}
+                </View>
+                {record.totalAmount !== undefined ? (
+                  <View className="mt-4 flex-row gap-2 border-t border-slate-100 pt-3">
+                    <RecordAmount label="Total" value={record.totalAmount} tone="slate" />
+                    <RecordAmount label="Paid" value={record.paidAmount || 0} tone="green" />
+                    <RecordAmount label="Due" value={record.balanceDue || 0} tone="amber" />
+                  </View>
+                ) : null}
+              </View>
             </View>
           ))}
           {!records.length ? (
@@ -1119,6 +1131,170 @@ function CustomerDetails({
       )}
     </ScrollView>
   );
+}
+
+function CustomerProfileCard({
+  customer,
+  accountStatus,
+}: {
+  customer: UnifiedCustomer;
+  accountStatus?: string;
+}) {
+  return (
+    <View className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <View className="h-1.5 bg-accent" />
+      <View className="p-4">
+        <View className="flex-row items-start">
+          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100">
+            <Text className="text-xl font-extrabold text-primary">{getInitials(customer.name)}</Text>
+          </View>
+          <View className="mx-3 h-14 w-[2px] rounded-full bg-accent" />
+          <View className="min-w-0 flex-1">
+            <Text className="text-lg font-extrabold text-slate-900" numberOfLines={2}>
+              {customer.name || 'Customer'}
+            </Text>
+            <Text className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+              Customer profile
+            </Text>
+          </View>
+          {accountStatus ? (
+            <View className={`ml-2 rounded-full px-3 py-1.5 ${
+              accountStatus.toLowerCase() === 'active' ? 'bg-emerald-100' : 'bg-rose-100'
+            }`}>
+              <Text className={`text-[10px] font-extrabold ${
+                accountStatus.toLowerCase() === 'active' ? 'text-emerald-900' : 'text-rose-800'
+              }`}>{accountStatus}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View className="mt-4 gap-2">
+          {customer.phone ? (
+            <View className="flex-row items-center rounded-xl bg-slate-50 px-3 py-2.5">
+              <Ionicons name="call-outline" size={16} color="#047857" />
+              <Text className="ml-2 flex-1 text-sm font-medium text-slate-700">{customer.phone}</Text>
+            </View>
+          ) : null}
+          {customer.email ? (
+            <View className="flex-row items-center rounded-xl bg-slate-50 px-3 py-2.5">
+              <Ionicons name="mail-outline" size={16} color="#047857" />
+              <Text className="ml-2 flex-1 text-sm font-medium text-slate-700">{customer.email}</Text>
+            </View>
+          ) : null}
+          {!customer.phone && !customer.email ? (
+            <Text className="rounded-xl bg-slate-50 px-3 py-3 text-xs text-slate-500">
+              No contact details are available.
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function CustomerSourceCard({
+  source,
+  summary,
+  onPress,
+}: {
+  source: SourceKey;
+  summary: SourceSummary;
+  onPress: () => void;
+}) {
+  const iconName = source === 'users'
+    ? 'people-outline'
+    : source === 'loans'
+      ? 'wallet-outline'
+      : source === 'orders'
+        ? 'bag-handle-outline'
+        : 'receipt-outline';
+  const iconColor = source === 'loans' ? '#0369A1' : source === 'orders' ? '#B45309' : '#047857';
+  const iconBackground = source === 'loans'
+    ? 'bg-sky-50'
+    : source === 'orders'
+      ? 'bg-amber-50'
+      : source === 'bills'
+        ? 'bg-violet-50'
+        : 'bg-emerald-50';
+  const statuses = summary.statuses.filter(status =>
+    !['verified', 'active', 'inactive', 'paid', 'partially paid', 'unpaid']
+      .includes(status.toLowerCase()),
+  );
+
+  return (
+    <Pressable
+      className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm active:border-emerald-300"
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`View ${summary.records.length} ${SOURCE_LABELS[source]} records`}
+    >
+      <View className="flex-row items-center">
+        <View className={`h-11 w-11 items-center justify-center rounded-xl ${iconBackground}`}>
+          <Ionicons name={iconName} size={21} color={iconColor} />
+        </View>
+        <View className="ml-3 min-w-0 flex-1">
+          <Text className="text-sm font-extrabold text-slate-900" numberOfLines={1}>
+            {SOURCE_LABELS[source]}
+          </Text>
+          <Text className="mt-0.5 text-xs text-slate-500">
+            {summary.records.length} {summary.records.length === 1 ? 'record' : 'records'}
+          </Text>
+        </View>
+        <Text className="text-xs font-extrabold text-emerald-800">View records</Text>
+      </View>
+
+      {statuses.length ? (
+        <View className="mt-3 flex-row flex-wrap gap-1.5">
+          {statuses.map(status => (
+            <View key={status} className="rounded-full bg-slate-100 px-2.5 py-1">
+              <Text className="text-[10px] font-semibold text-slate-600">{status}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {source === 'orders' || source === 'bills' ? (
+        <View className="mt-4 flex-row gap-2 border-t border-slate-100 pt-3">
+          <RecordAmount label="Total" value={summary.totalAmount} tone="slate" />
+          <RecordAmount label="Paid" value={summary.paidAmount} tone="green" />
+          <RecordAmount label="Due" value={summary.balanceDue} tone="amber" />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function RecordAmount({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: 'slate' | 'green' | 'amber';
+}) {
+  const toneClass = tone === 'green'
+    ? 'bg-emerald-50 text-emerald-800'
+    : tone === 'amber'
+      ? 'bg-amber-50 text-amber-900'
+      : 'bg-slate-50 text-slate-700';
+  return (
+    <View className={`min-w-0 flex-1 rounded-xl px-2.5 py-2 ${toneClass.split(' ')[0]}`}>
+      <Text className="text-[10px] font-semibold text-slate-500">{label}</Text>
+      <Text className={`mt-0.5 text-xs font-extrabold ${toneClass.split(' ')[1]}`} numberOfLines={1}>
+        {formatCurrency(value)}
+      </Text>
+    </View>
+  );
+}
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(part => part.charAt(0).toUpperCase())
+    .join('') || 'C';
 }
 
 export default UserManagement;
