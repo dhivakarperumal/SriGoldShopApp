@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -13,7 +13,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../api';
+import AdminFilterSelect from '../Components/AdminFilterSelect';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import AdminSearchInput from '../Components/AdminSearchInput';
+import AdminStatCard from '../Components/AdminStatCard';
 
 type Props = {
   onBack: () => void;
@@ -29,6 +32,13 @@ type ProductName = {
 type ProductNameForm = Pick<ProductName, 'name_en' | 'name_ta'>;
 
 const EMPTY_FORM: ProductNameForm = { name_en: '', name_ta: '' };
+const PAGE_SIZE = 8;
+const STATUS_FILTERS = [
+  { label: 'All statuses', value: 'All' },
+  { label: 'Active', value: 'Active' },
+  { label: 'Inactive', value: 'Inactive' },
+] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number]['value'];
 
 const getProductNames = (data: unknown): ProductName[] => {
   if (
@@ -94,6 +104,9 @@ const getErrorMessage = (error: unknown, fallback: string): string => {
 function ProductNames({ onBack }: Props) {
   const insets = useSafeAreaInsets();
   const [productNames, setProductNames] = useState<ProductName[]>([]);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('All');
+  const [currentPage, setCurrentPage] = useState(1);
   const [form, setForm] = useState<ProductNameForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<ProductName['id'] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -105,6 +118,27 @@ function ProductNames({ onBack }: Props) {
   const [error, setError] = useState('');
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
+
+  const activeCount = productNames.filter(item => item.status === 'Active').length;
+  const inactiveCount = productNames.length - activeCount;
+  const filteredProductNames = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return [...productNames]
+      .sort((a, b) => a.name_en.localeCompare(b.name_en))
+      .filter(item => {
+        const matchesStatus = statusFilter === 'All' || item.status === statusFilter;
+        const matchesSearch = !query ||
+          item.name_en.toLowerCase().includes(query) ||
+          item.name_ta.toLowerCase().includes(query);
+        return matchesStatus && matchesSearch;
+      });
+  }, [productNames, search, statusFilter]);
+  const totalPages = Math.max(1, Math.ceil(filteredProductNames.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const visibleProductNames = filteredProductNames.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE,
+  );
 
   const loadProductNames = useCallback(async (signal?: AbortSignal) => {
     setError('');
