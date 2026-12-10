@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -38,6 +39,7 @@ function BottomNavigation({ activeRoute, onSelect }: BottomNavigationProps) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const [containerWidth, setContainerWidth] = useState(windowWidth);
+  const [isCreateMenuOpen, setIsCreateMenuOpen] = useState(false);
 
   const bottomPadding = Math.max(insets.bottom, 6);
   const W = containerWidth || windowWidth;
@@ -89,10 +91,81 @@ function BottomNavigation({ activeRoute, onSelect }: BottomNavigationProps) {
             key={tab.route}
             {...tab}
             isActive={activeRoute === tab.route}
-            onPress={() => onSelect(tab.route)}
+            onPress={() => {
+              if (tab.icon === 'add') {
+                setIsCreateMenuOpen(true);
+              } else {
+                onSelect(tab.route);
+              }
+            }}
           />
         ))}
       </View>
+      <Modal
+        transparent
+        visible={isCreateMenuOpen}
+        animationType="fade"
+        onRequestClose={() => setIsCreateMenuOpen(false)}
+      >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          className="justify-end bg-slate-950/45 px-4 pb-8"
+          onPress={() => setIsCreateMenuOpen(false)}
+        >
+          <View className="rounded-3xl border border-slate-200 bg-white p-5">
+            <View className="mb-4 flex-row items-start justify-between">
+              <View>
+                <Text className="text-lg font-extrabold text-slate-900">What would you like to create?</Text>
+                <Text className="mt-1 text-xs text-slate-500">Choose a billing or take-order workflow.</Text>
+              </View>
+              <Pressable
+                onPress={() => setIsCreateMenuOpen(false)}
+                className="h-8 w-8 items-center justify-center rounded-full bg-slate-100"
+                accessibilityRole="button"
+                accessibilityLabel="Close create menu"
+              >
+                <Text className="text-lg font-semibold text-slate-500">×</Text>
+              </Pressable>
+            </View>
+            <Pressable
+              onPress={() => {
+                setIsCreateMenuOpen(false);
+                onSelect('billing');
+              }}
+              className="mb-3 flex-row items-center rounded-2xl border border-emerald-200 bg-emerald-50 p-4"
+              accessibilityRole="button"
+              accessibilityLabel="Create a bill"
+            >
+              <View className="mr-3 h-11 w-11 items-center justify-center rounded-xl bg-primary">
+                <Text className="text-xl font-black text-white">₹</Text>
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-extrabold text-emerald-950">Billing</Text>
+                <Text className="mt-0.5 text-[10px] text-emerald-800">Create or manage customer bills</Text>
+              </View>
+              <Text className="text-lg font-bold text-emerald-700">›</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setIsCreateMenuOpen(false);
+                onSelect('takeOrderCreate');
+              }}
+              className="flex-row items-center rounded-2xl border border-amber-200 bg-amber-50 p-4"
+              accessibilityRole="button"
+              accessibilityLabel="Create a take order"
+            >
+              <View className="mr-3 h-11 w-11 items-center justify-center rounded-xl bg-amber-600">
+                <Text className="text-xl font-black text-white">+</Text>
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-extrabold text-amber-950">Take Order</Text>
+                <Text className="mt-0.5 text-[10px] text-amber-800">Reserve products and record customer details</Text>
+              </View>
+              <Text className="text-lg font-bold text-amber-700">›</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -126,14 +199,14 @@ function TabButton({ label, icon, isActive, onPress }: TabButtonProps) {
         style={styles.addButtonContainer}
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel="Pulse"
+        accessibilityLabel="Choose billing or take order"
         accessibilityState={{ selected: isActive }}
       >
         <View style={styles.activeIndicatorSlot}>
           {isActive ? <View style={styles.activeIndicator} /> : null}
         </View>
         <AddBotton />
-        <Text style={[styles.tabLabel, styles.tabLabelActive]}>Pulse</Text>
+        <Text style={[styles.tabLabel, styles.tabLabelActive]}>Create</Text>
       </Pressable>
     );
   }

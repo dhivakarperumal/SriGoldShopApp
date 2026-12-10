@@ -25,6 +25,8 @@ export type AdminRoute =
   | 'profile'
   | 'loans'
   | 'billing'
+  | 'takeOrders'
+  | 'takeOrderCreate'
   | 'products'
   | 'categories'
   | 'addCategory'

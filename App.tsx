@@ -36,6 +36,8 @@ import AllGoldRate, {
 } from './src/Admin/DailyGoldRate/AllGoldRate';
 import AddGoldrate from './src/Admin/DailyGoldRate/AddGoldrate';
 import Customers from './src/Admin/MorePages/Customer';
+import TakeOrders, { type TakeOrder } from './src/Admin/MorePages/TakeOrders';
+import TakeOrderCreate from './src/Admin/MorePages/TakeOrderCreate';
 import UserManagement from './src/Admin/MorePages/UserManagement';
 import Dealers from './src/Admin/MorePages/Dealers';
 import AddDealers from './src/Admin/MorePages/AddDealers';
@@ -65,6 +67,8 @@ const ADMIN_BACK_ROUTES: Record<AdminRoute, AdminRoute | null> = {
   profile: 'home',
   loans: 'home',
   billing: 'home',
+  takeOrders: 'more',
+  takeOrderCreate: 'takeOrders',
   products: 'home',
   categories: 'products',
   addCategory: 'categories',
@@ -119,6 +123,9 @@ function App() {
   const [selectedLoanDetailsId, setSelectedLoanDetailsId] = useState<string | number | null>(null);
   const [loanDetailsReturnRoute, setLoanDetailsReturnRoute] = useState<AdminRoute>('loans');
   const [selectedBillingId, setSelectedBillingId] = useState<string | number | null>(null);
+  const [selectedTakeOrderForEdit, setSelectedTakeOrderForEdit] = useState<TakeOrder | null>(null);
+  const [takeOrdersRefreshKey, setTakeOrdersRefreshKey] = useState(0);
+  const [takeOrderFormVersion, setTakeOrderFormVersion] = useState(0);
   const isLoggingOut = useRef(false);
 
   useEffect(() => {
@@ -265,6 +272,18 @@ function App() {
     setAdminRoute(route);
   };
 
+  const openNewTakeOrder = () => {
+    setSelectedTakeOrderForEdit(null);
+    setTakeOrderFormVersion(version => version + 1);
+    navigateAdmin('takeOrderCreate');
+  };
+
+  const handleTakeOrderCreated = () => {
+    setSelectedTakeOrderForEdit(null);
+    setTakeOrdersRefreshKey(key => key + 1);
+    navigateAdmin('takeOrders');
+  };
+
   const goBackAdmin = useCallback(() => {
     const previousRoute = adminRouteHistory[adminRouteHistory.length - 1];
     if (!previousRoute) {
@@ -387,6 +406,28 @@ function App() {
               initialBillId={selectedBillingId}
             />
           )
+          : route === 'takeOrders'
+            ? (
+              <TakeOrders
+                onBack={() => navigateAdmin('more')}
+                onAddOrder={openNewTakeOrder}
+                onEditOrder={order => {
+                  setSelectedTakeOrderForEdit(order);
+                  setTakeOrderFormVersion(version => version + 1);
+                  navigateAdmin('takeOrderCreate');
+                }}
+                refreshKey={takeOrdersRefreshKey}
+              />
+            )
+            : route === 'takeOrderCreate'
+              ? (
+                <TakeOrderCreate
+                  key={`${takeOrderFormVersion}-${selectedTakeOrderForEdit?.id ?? 'new'}`}
+                  initialOrder={selectedTakeOrderForEdit}
+                  onBack={() => navigateAdmin('takeOrders')}
+                  onCreated={handleTakeOrderCreated}
+                />
+              )
           : route === 'products'
             ? <Products onNavigate={navigateAdmin} />
             : route === 'categories'
@@ -576,7 +617,10 @@ function App() {
             route={adminRoute}
             isBillingFormOpen={isBillingFormOpen}
             isLoanFormOpen={isLoanFormOpen}
-            onNavigate={navigateAdmin}
+            onNavigate={route => {
+              if (route === 'takeOrderCreate') openNewTakeOrder();
+              else navigateAdmin(route);
+            }}
             onLogout={confirmLogout}
           >
             {adminContent}

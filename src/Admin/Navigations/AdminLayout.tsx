@@ -44,6 +44,8 @@ function AdminLayout({
     activeRoute !== 'dailyGoldRates' &&
     activeRoute !== 'addGoldrate' &&
     activeRoute !== 'customers' &&
+    activeRoute !== 'takeOrders' &&
+    activeRoute !== 'takeOrderCreate' &&
     activeRoute !== 'userManagement' &&
     activeRoute !== 'dealers' &&
     activeRoute !== 'addDealer' &&
