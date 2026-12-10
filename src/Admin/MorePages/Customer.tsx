@@ -20,6 +20,7 @@ import { Alert } from '../../Components/AppAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import PulseFab from '../Componets/PulseFab';
 import AdminStatCard from '../Components/AdminStatCard';
 
@@ -496,9 +497,33 @@ function Customer({ onBack, openCreateOnMount = false, onCreateOpened }: Props) 
           </View>
 
           {isLoading ? (
-            <View className="items-center py-12">
-              <ActivityIndicator size="large" color="#004D40" />
-              <Text className="mt-3 text-sm text-slate-500">Loading customers...</Text>
+            <View className="gap-3">
+              {[0, 1, 2].map(index => (
+                <View
+                  key={index}
+                  className="rounded-2xl border border-slate-200 bg-surface p-4 shadow-xs"
+                >
+                  <View className="flex-row items-start justify-between gap-3">
+                    <View className="flex-1 flex-row items-center">
+                      <AdminSkeleton className="mr-3 h-11 w-11 rounded-full" />
+                      <View className="flex-1 gap-2">
+                        <AdminSkeleton className="h-4 w-2/3 rounded" />
+                        <AdminSkeleton className="h-3 w-1/3 rounded" />
+                      </View>
+                    </View>
+                    <AdminSkeleton className="h-6 w-16 rounded-md" />
+                  </View>
+                  <View className="mt-3 gap-2 border-t border-slate-100 pt-3">
+                    <AdminSkeleton className="h-3 w-3/4 rounded" />
+                    <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    <AdminSkeleton className="h-3 w-2/3 rounded" />
+                  </View>
+                  <View className="mt-3 flex-row justify-end gap-2 border-t border-slate-100 pt-3">
+                    <AdminSkeleton className="h-9 w-24 rounded-lg" />
+                    <AdminSkeleton className="h-9 w-24 rounded-lg" />
+                  </View>
+                </View>
+              ))}
             </View>
           ) : loadError ? (
             <View className="items-center rounded-2xl border border-red-200 bg-red-50 px-5 py-7">

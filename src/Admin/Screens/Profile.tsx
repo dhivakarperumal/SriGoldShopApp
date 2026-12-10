@@ -24,6 +24,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import api, { API_BASE_URL } from '../../api';
 import type { AuthenticatedUser } from '../Auth/Login';
+import AdminSkeleton from '../Components/AdminSkeleton';
 
 export type UserProfile = {
   user_id: string | number;
@@ -402,6 +403,30 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
             />
           }
         >
+          {loading && !refreshing ? (
+            <>
+              <View className="mb-4 gap-4 rounded-3xl border border-slate-200/90 bg-surface p-5 shadow-xs">
+                <View className="flex-row items-center gap-4">
+                  <AdminSkeleton className="h-20 w-20 rounded-full" />
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-5 w-2/3 rounded" />
+                    <AdminSkeleton className="h-3 w-1/2 rounded" />
+                    <AdminSkeleton className="h-6 w-24 rounded-full" />
+                  </View>
+                </View>
+                <View className="flex-row gap-2 border-t border-slate-100 pt-4">
+                  <AdminSkeleton className="h-12 flex-1 rounded-xl" />
+                  <AdminSkeleton className="h-12 flex-1 rounded-xl" />
+                </View>
+              </View>
+              <View className="mb-4 flex-row gap-2">
+                {[0, 1, 2, 3].map(index => (
+                  <AdminSkeleton key={index} className="h-10 w-24 rounded-full" />
+                ))}
+              </View>
+            </>
+          ) : (
+          <>
           {/* Header Banner Section */}
           <View className="mb-4 overflow-hidden rounded-3xl border border-slate-200/90 bg-surface p-5 shadow-xs">
             <View className="flex-row items-center gap-4">
@@ -517,11 +542,35 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
               onPress={() => setActiveSection('activity-log')}
             />
           </ScrollView>
+          </>
+          )}
 
           {loading && !refreshing ? (
-            <View className="items-center justify-center py-12">
-              <ActivityIndicator size="large" color="#004D40" />
-              <Text className="mt-3 text-xs text-slate-500">Loading your profile…</Text>
+            <View className="gap-4">
+              <View className="gap-4 rounded-2xl border border-slate-200/90 bg-surface p-4 shadow-xs">
+                <View className="gap-2 border-b border-slate-100 pb-4">
+                  <AdminSkeleton className="h-5 w-1/2 rounded" />
+                  <AdminSkeleton className="h-3 w-3/4 rounded" />
+                </View>
+                {[0, 1, 2, 3].map(index => (
+                  <View key={index} className="gap-2">
+                    <AdminSkeleton className="h-3 w-1/4 rounded" />
+                    <AdminSkeleton className="h-12 w-full rounded-xl" />
+                  </View>
+                ))}
+                <View className="flex-row gap-3">
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-3 w-1/3 rounded" />
+                    <AdminSkeleton className="h-12 w-full rounded-xl" />
+                  </View>
+                  <View className="flex-1 gap-2">
+                    <AdminSkeleton className="h-3 w-1/3 rounded" />
+                    <AdminSkeleton className="h-12 w-full rounded-xl" />
+                  </View>
+                </View>
+                <AdminSkeleton className="h-28 w-full rounded-xl" />
+                <AdminSkeleton className="h-12 w-full rounded-xl" />
+              </View>
             </View>
           ) : loadError ? (
             <View className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 p-4">

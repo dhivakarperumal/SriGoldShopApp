@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import {
-  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
@@ -16,6 +15,7 @@ import {
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import AdminStatCard from '../Components/AdminStatCard';
 
 type SourceKey = 'users' | 'loans' | 'orders' | 'bills';
@@ -499,50 +499,61 @@ function UserManagement({ onBack }: { onBack: () => void }) {
             }
             keyboardShouldPersistTaps="handled"
           >
-            <View className="flex-row flex-wrap justify-between">
-              <DirectoryStatCard
-                label="All Customers"
-                value={customers.length}
-                icon="users"
-                tone="green"
-                onPress={() => selectSource('all')}
-              />
-              <DirectoryStatCard
-                label="Registered Users"
-                value={customerCount('users')}
-                icon="users"
-                tone="blue"
-                onPress={() => selectSource('users')}
-              />
-              <DirectoryStatCard
-                label="Loan Customers"
-                value={customerCount('loans')}
-                icon="loan"
-                tone="purple"
-                onPress={() => selectSource('loans')}
-              />
-              <DirectoryStatCard
-                label="Take Order Customers"
-                value={customerCount('orders')}
-                icon="list"
-                tone="teal"
-                onPress={() => selectSource('orders')}
-              />
-              <DirectoryStatCard
-                label="Billing Customers"
-                value={customerCount('bills')}
-                icon="fund"
-                tone="wine"
-                onPress={() => selectSource('bills')}
-              />
-              <DirectoryStatCard
-                label="Filtered Customers"
-                value={filteredCustomers.length}
-                icon="list"
-                tone="green"
-                detail="Matching current filters"
-              />
-            </View>
+            {loading ? (
+              <View className="flex-row flex-wrap justify-between">
+                {[0, 1, 2, 3, 4, 5].map(index => (
+                  <AdminSkeleton
+                    key={index}
+                    className="mb-3 h-[108px] w-[48.5%] rounded-[18px]"
+                  />
+                ))}
+              </View>
+            ) : (
+              <View className="flex-row flex-wrap justify-between">
+                <DirectoryStatCard
+                  label="All Customers"
+                  value={customers.length}
+                  icon="users"
+                  tone="green"
+                  onPress={() => selectSource('all')}
+                />
+                <DirectoryStatCard
+                  label="Registered Users"
+                  value={customerCount('users')}
+                  icon="users"
+                  tone="blue"
+                  onPress={() => selectSource('users')}
+                />
+                <DirectoryStatCard
+                  label="Loan Customers"
+                  value={customerCount('loans')}
+                  icon="loan"
+                  tone="purple"
+                  onPress={() => selectSource('loans')}
+                />
+                <DirectoryStatCard
+                  label="Take Order Customers"
+                  value={customerCount('orders')}
+                  icon="list"
+                  tone="teal"
+                  onPress={() => selectSource('orders')}
+                />
+                <DirectoryStatCard
+                  label="Billing Customers"
+                  value={customerCount('bills')}
+                  icon="fund"
+                  tone="wine"
+                  onPress={() => selectSource('bills')}
+                />
+                <DirectoryStatCard
+                  label="Filtered Customers"
+                  value={filteredCustomers.length}
+                  icon="list"
+                  tone="green"
+                  detail="Matching current filters"
+                />
+              </View>
+            )}
 
             <View className="gap-3 rounded-2xl border border-slate-200 bg-surface p-4">
               <View className="flex-row items-center rounded-xl border border-slate-200 bg-white px-3">
@@ -631,9 +642,31 @@ function UserManagement({ onBack }: { onBack: () => void }) {
             ) : null}
 
             {loading ? (
-              <View className="items-center py-12">
-                <ActivityIndicator size="large" color="#004D40" />
-                <Text className="mt-3 text-sm text-slate-500">Loading customer directory...</Text>
+              <View className="gap-3">
+                {[0, 1, 2].map(index => (
+                  <View
+                    key={index}
+                    className="rounded-2xl border border-slate-200 bg-[#F0F7F2] p-4"
+                  >
+                    <View className="flex-row items-start">
+                      <AdminSkeleton className="h-12 w-12 rounded-2xl" />
+                      <View className="mx-3 h-12 w-[2px] rounded-full bg-slate-100" />
+                      <View className="flex-1 gap-2">
+                        <AdminSkeleton className="h-4 w-2/3 rounded" />
+                        <AdminSkeleton className="h-3 w-1/2 rounded" />
+                        <AdminSkeleton className="h-3 w-3/4 rounded" />
+                      </View>
+                      <AdminSkeleton className="h-6 w-16 rounded-full" />
+                    </View>
+                    <View className="mt-4 flex-row items-center justify-between border-t border-slate-100 pt-3">
+                      <View className="gap-2">
+                        <AdminSkeleton className="h-3 w-24 rounded" />
+                        <AdminSkeleton className="h-4 w-28 rounded" />
+                      </View>
+                      <AdminSkeleton className="h-9 w-28 rounded-xl" />
+                    </View>
+                  </View>
+                ))}
               </View>
             ) : visibleCustomers.length ? (
               <View className="gap-3">

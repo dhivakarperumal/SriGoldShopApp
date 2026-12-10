@@ -25,6 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchImageLibrary } from 'react-native-image-picker';
 import Svg, { Path } from 'react-native-svg';
 import api from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import {
   DEFAULT_RECEIPT_SETTINGS,
   normalizeReceiptSettings,
@@ -273,10 +274,59 @@ function Receipt({ onBack }: Props) {
         </View>
 
         {isLoading ? (
-          <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color="#004D40" />
-            <Text className="mt-3 text-xs text-slate-500">Loading receipt preferences…</Text>
-          </View>
+          <ScrollView
+            className="flex-1"
+            contentContainerClassName="gap-4 px-4 pb-24 pt-4"
+            showsVerticalScrollIndicator={false}
+          >
+            {activeTab === 'preview' ? (
+              <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <View className="items-center border-b border-dashed border-slate-200 pb-4">
+                  <AdminSkeleton className="h-14 w-14 rounded-2xl" />
+                  <AdminSkeleton className="mt-3 h-5 w-40 rounded" />
+                  <AdminSkeleton className="mt-2 h-3 w-24 rounded" />
+                  <AdminSkeleton className="mt-3 h-3 w-2/3 rounded" />
+                </View>
+                <View className="flex-row justify-between border-b border-dashed border-slate-200 py-3">
+                  <View className="gap-2">
+                    <AdminSkeleton className="h-3 w-16 rounded" />
+                    <AdminSkeleton className="h-3 w-28 rounded" />
+                  </View>
+                  <View className="items-end gap-2">
+                    <AdminSkeleton className="h-3 w-12 rounded" />
+                    <AdminSkeleton className="h-3 w-20 rounded" />
+                  </View>
+                </View>
+                <View className="gap-3 border-b border-dashed border-slate-200 py-3">
+                  <AdminSkeleton className="h-3 w-28 rounded" />
+                  <AdminSkeleton className="h-3 w-2/3 rounded" />
+                  <AdminSkeleton className="h-3 w-1/2 rounded" />
+                </View>
+                <View className="gap-3 py-3">
+                  <AdminSkeleton className="h-3 w-24 rounded" />
+                  <AdminSkeleton className="h-16 w-full rounded-xl" />
+                  <AdminSkeleton className="h-16 w-full rounded-xl" />
+                </View>
+                <View className="items-end gap-2 border-t border-slate-100 pt-3">
+                  <AdminSkeleton className="h-3 w-1/2 rounded" />
+                  <AdminSkeleton className="h-5 w-1/3 rounded" />
+                </View>
+              </View>
+            ) : (
+              <View className="gap-4">
+                {[0, 1, 2, 3, 4].map(index => (
+                  <View
+                    key={index}
+                    className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+                  >
+                    <AdminSkeleton className="h-3 w-1/3 rounded" />
+                    <AdminSkeleton className="h-11 w-full rounded-xl" />
+                  </View>
+                ))}
+                <AdminSkeleton className="h-12 w-full rounded-xl" />
+              </View>
+            )}
+          </ScrollView>
         ) : (
           <ScrollView
             className="flex-1"

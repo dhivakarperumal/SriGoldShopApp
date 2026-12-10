@@ -18,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import Svg, { Path } from 'react-native-svg';
 import api, { API_BASE_URL } from '../../api';
+import AdminSkeleton from '../Components/AdminSkeleton';
 import type { LoanCustomer } from './CreateCustomers';
 
 type CustomerDocument = {
@@ -310,10 +311,40 @@ function LoanCUstomerdetails({ customerId, onBack, onEdit, onOpenBilling }: Prop
   if (loading) {
     return (
       <ScreenShell onBack={onBack} title="Customer Details">
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#004D40" />
-          <Text className="mt-3 text-sm text-slate-500">Loading customer details…</Text>
-        </View>
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="gap-4 px-4 pb-8 pt-4"
+        >
+          <View className="flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <AdminSkeleton className="h-16 w-16 rounded-full" />
+            <View className="flex-1 gap-2">
+              <AdminSkeleton className="h-5 w-2/3 rounded" />
+              <AdminSkeleton className="h-3 w-1/2 rounded" />
+              <AdminSkeleton className="h-3 w-3/4 rounded" />
+            </View>
+          </View>
+          <View className="flex-row gap-2">
+            {[0, 1, 2].map(index => (
+              <AdminSkeleton key={index} className="h-20 flex-1 rounded-xl" />
+            ))}
+          </View>
+          <View className="flex-row gap-2">
+            {[0, 1, 2, 3].map(index => (
+              <AdminSkeleton key={index} className="h-9 w-20 rounded-full" />
+            ))}
+          </View>
+          {[0, 1, 2].map(index => (
+            <View
+              key={index}
+              className="gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+            >
+              <AdminSkeleton className="h-4 w-1/2 rounded" />
+              <AdminSkeleton className="h-3 w-full rounded" />
+              <AdminSkeleton className="h-3 w-4/5 rounded" />
+              <AdminSkeleton className="h-3 w-2/3 rounded" />
+            </View>
+          ))}
+        </ScrollView>
       </ScreenShell>
     );
   }
