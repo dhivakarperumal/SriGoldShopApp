@@ -411,10 +411,6 @@ function UserManagement({ onBack }: { onBack: () => void }) {
   );
   const customerCount = (source: SourceKey) =>
     customers.filter(customer => customer.sources[source]).length;
-  const totalRecordCount = Object.values(lists).reduce(
-    (total, records) => total + records.length,
-    0,
-  );
   const activeSourceLabel = activeSource === 'all'
     ? 'All Sources'
     : SOURCES.find(source => source.key === activeSource)?.label || 'All Sources';
@@ -539,11 +535,11 @@ function UserManagement({ onBack }: { onBack: () => void }) {
                 onPress={() => selectSource('bills')}
               />
               <DirectoryStatCard
-                label="Total Records"
-                value={totalRecordCount}
+                label="Filtered Customers"
+                value={filteredCustomers.length}
                 icon="list"
                 tone="green"
-                detail="Across all sources"
+                detail="Matching current filters"
               />
             </View>
 
