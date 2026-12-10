@@ -17,6 +17,7 @@ import {
   StatusBar,
   Text,
   TextInput,
+  type TextInputProps,
   View,
 } from 'react-native';
 import { Alert } from '../../Components/AppAlert';
@@ -25,6 +26,11 @@ import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import api, { API_BASE_URL } from '../../api';
 import type { AuthenticatedUser } from '../Auth/Login';
 import AdminSkeleton from '../Components/AdminSkeleton';
+import {
+  DEFAULT_RECEIPT_SETTINGS,
+  normalizeReceiptSettings,
+  type ReceiptSettingsData,
+} from '../MorePages/receiptSettings';
 
 export type UserProfile = {
   user_id: string | number;
@@ -68,12 +74,20 @@ type ProfileProps = {
 
 type ActiveSection =
   | 'personal-information'
+  | 'shop-information'
   | 'change-password'
   | 'notification-preferences'
   | 'activity-log';
 
 const getErrorMessage = (error: unknown, fallback: string): string => {
   if (typeof error !== 'object' || error === null) return fallback;
+  if ('response' in error && typeof error.response === 'object' && error.response !== null) {
+    const response = error.response;
+    if ('data' in response && typeof response.data === 'object' && response.data !== null) {
+      const data = response.data;
+      if ('message' in data && typeof data.message === 'string') return data.message;
+    }
+  }
   if ('message' in error && typeof error.message === 'string') return error.message;
   return fallback;
 };
@@ -114,6 +128,13 @@ const getProfileImageUrl = (imagePath?: string): string | undefined => {
   return `${cleanBase}${cleanPath}`;
 };
 
+const getShopLogoUri = (logoUrl: string): string | undefined => {
+  if (!logoUrl) return undefined;
+  if (/^(https?:|data:|file:)/i.test(logoUrl)) return logoUrl;
+  const cleanBase = API_BASE_URL.replace(/\/api\/?$/, '');
+  return `${cleanBase}/${logoUrl.replace(/^\/+/, '')}`;
+};
+
 function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
   const userRef = useRef(user);
   const onUserUpdatedRef = useRef(onUserUpdated);
@@ -135,6 +156,13 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
   const [changingPassword, setChangingPassword] = useState(false);
   const [savingPreferences, setSavingPreferences] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [shopSettings, setShopSettings] = useState<ReceiptSettingsData>({
+    ...DEFAULT_RECEIPT_SETTINGS,
+  });
+  const [shopLoading, setShopLoading] = useState(true);
+  const [shopLoadError, setShopLoadError] = useState('');
+  const [savingShop, setSavingShop] = useState(false);
+  const [uploadingShopLogo, setUploadingShopLogo] = useState(false);
   const [activeSection, setActiveSection] = useState<ActiveSection>('personal-information');
 
   const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
@@ -183,6 +211,24 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
+
+  const loadShopSettings = useCallback(async () => {
+    setShopLoading(true);
+    setShopLoadError('');
+    try {
+      const response = await api.get('/receipt-settings');
+      setShopSettings(normalizeReceiptSettings(response.data));
+    } catch (error) {
+      console.error('Failed to load shop information:', error);
+      setShopLoadError(getErrorMessage(error, 'Unable to load shop information.'));
+    } finally {
+      setShopLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadShopSettings();
+  }, [loadShopSettings]);
 
   const initials = useMemo(() => {
     return (profile.name || profile.username || user.name || 'A')
@@ -359,10 +405,82 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
     }
   };
 
+  const updateShopField = (field: keyof ReceiptSettingsData, value: string) => {
+    setShopSettings(current => ({ ...current, [field]: value }));
+  };
+
+  const uploadShopLogo = async () => {
+    setUploadingShopLogo(true);
+    try {
+      const result = await launchImageLibrary({
+        mediaType: 'photo',
+        selectionLimit: 1,
+        quality: 0.8,
+        includeBase64: true,
+      });
+
+      if (result.didCancel || !result.assets?.length) return;
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 1024 * 1024) {
+        Alert.alert('Logo too large', 'Logo image must be 1 MB or smaller.');
+        return;
+      }
+
+      if (asset.type && !['image/jpeg', 'image/png', 'image/webp'].includes(asset.type)) {
+        Alert.alert('Unsupported image', 'Choose a PNG, JPG, or WebP logo image.');
+        return;
+      }
+
+      if (asset.base64) {
+        updateShopField('logoUrl', `data:${asset.type || 'image/png'};base64,${asset.base64}`);
+      } else if (asset.uri) {
+        updateShopField('logoUrl', asset.uri);
+      } else {
+        Alert.alert('Selection failed', 'Could not read the selected logo image.');
+        return;
+      }
+      Alert.alert('Logo selected', 'Save shop information to apply the new logo.');
+    } catch (error) {
+      console.error('Failed to select shop logo:', error);
+      Alert.alert('Selection failed', getErrorMessage(error, 'Could not select logo image.'));
+    } finally {
+      setUploadingShopLogo(false);
+    }
+  };
+
+  const saveShopInformation = async () => {
+    if (!shopSettings.shopName.trim()) {
+      Alert.alert('Shop name required', 'Please enter a shop name.');
+      return;
+    }
+
+    setSavingShop(true);
+    try {
+      const payload: ReceiptSettingsData = {
+        shopName: shopSettings.shopName.trim(),
+        logoUrl: shopSettings.logoUrl.trim(),
+        address: shopSettings.address.trim(),
+        gstNumber: shopSettings.gstNumber.trim(),
+        phone: shopSettings.phone.trim(),
+        email: shopSettings.email.trim(),
+        footerMessage: shopSettings.footerMessage.trim(),
+      };
+      const response = await api.put('/receipt-settings', payload);
+      setShopSettings(normalizeReceiptSettings(response.data || payload));
+      Alert.alert('Success', 'Shop information saved.');
+    } catch (error) {
+      console.error('Failed to save shop information:', error);
+      Alert.alert('Save failed', getErrorMessage(error, 'Unable to save shop information.'));
+    } finally {
+      setSavingShop(false);
+    }
+  };
+
   const roleLabel = (profile.role || user.role || 'Admin')
     .replace(/^\w/, letter => letter.toUpperCase());
 
   const photoUri = getProfileImageUrl(profile.profile_image);
+  const shopLogoUri = getShopLogoUri(shopSettings.logoUrl);
 
   return (
     <View className="flex-1 bg-background">
@@ -420,7 +538,7 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
                 </View>
               </View>
               <View className="mb-4 flex-row gap-2">
-                {[0, 1, 2, 3].map(index => (
+                {[0, 1, 2, 3, 4].map(index => (
                   <AdminSkeleton key={index} className="h-10 w-24 rounded-full" />
                 ))}
               </View>
@@ -507,7 +625,28 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
                   </Text>
                 </View>
               </View>
+
+              <View className="flex-1 min-w-[140px] flex-row items-center rounded-xl bg-slate-50 p-2.5 border border-slate-100">
+                <View className="h-7 w-7 items-center justify-center rounded-full bg-amber-100">
+                  <ProfileIcon name="calendar" color="#B45309" size={13} />
+                </View>
+                <View className="ml-2 flex-1">
+                  <Text className="text-[9px] font-bold text-slate-400 uppercase">Member Since</Text>
+                  <Text className="text-xs font-semibold text-slate-800" numberOfLines={1}>
+                    {dateLabel(profile.created_at)}
+                  </Text>
+                </View>
+              </View>
             </View>
+            <Pressable
+              onPress={() => setActiveSection('personal-information')}
+              className="mt-3 min-h-10 flex-row items-center justify-center gap-2 rounded-xl border border-emerald-700 px-4 py-2 active:bg-emerald-50"
+              accessibilityRole="button"
+              accessibilityLabel="Edit profile"
+            >
+              <ProfileIcon name="user" color="#047857" size={15} />
+              <Text className="text-xs font-bold text-emerald-800">Edit Profile</Text>
+            </Pressable>
           </View>
 
           {/* Tab Navigation Pill Bar */}
@@ -522,6 +661,12 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
               icon="user"
               active={activeSection === 'personal-information'}
               onPress={() => setActiveSection('personal-information')}
+            />
+            <TabButton
+              label="Shop Info"
+              icon="building"
+              active={activeSection === 'shop-information'}
+              onPress={() => setActiveSection('shop-information')}
             />
             <TabButton
               label="Password"
@@ -976,6 +1121,177 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
                 </View>
               ) : null}
 
+              {activeSection === 'shop-information' ? (
+                <View className="overflow-hidden rounded-2xl border border-slate-200/90 bg-surface p-4 shadow-xs">
+                  <View className="mb-4 flex-row items-center gap-3">
+                    <View className="h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50">
+                      <ProfileIcon name="building" color="#047857" size={18} />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-base font-extrabold text-slate-900">
+                        Shop Information
+                      </Text>
+                      <Text className="text-xs text-slate-500">
+                        Details used on printed receipts and shop documents.
+                      </Text>
+                    </View>
+                  </View>
+
+                  {shopLoading ? (
+                    <View className="min-h-40 items-center justify-center">
+                      <ActivityIndicator color="#004D40" />
+                      <Text className="mt-2 text-xs font-semibold text-slate-500">
+                        Loading shop information…
+                      </Text>
+                    </View>
+                  ) : shopLoadError ? (
+                    <View className="rounded-xl border border-rose-200 bg-rose-50 p-4">
+                      <Text className="text-xs font-bold text-rose-800">{shopLoadError}</Text>
+                      <Pressable
+                        onPress={() => loadShopSettings()}
+                        className="mt-3 self-start rounded-lg bg-primary px-3.5 py-2"
+                        accessibilityRole="button"
+                        accessibilityLabel="Retry loading shop information"
+                      >
+                        <Text className="text-xs font-bold text-white">Try Again</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View className="gap-3.5">
+                      <View>
+                        <Text className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+                          Shop Logo
+                        </Text>
+                        <View className="flex-row flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                          <View className="h-14 w-20 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
+                            {shopLogoUri ? (
+                              <Image
+                                source={{ uri: shopLogoUri }}
+                                className="h-full w-full"
+                                resizeMode="contain"
+                              />
+                            ) : (
+                              <ProfileIcon name="building" color="#94A3B8" size={22} />
+                            )}
+                          </View>
+                          <View className="flex-row items-center gap-2">
+                            <Pressable
+                              onPress={uploadShopLogo}
+                              disabled={savingShop || uploadingShopLogo}
+                              className="min-h-9 flex-row items-center gap-1.5 rounded-lg bg-primary px-3 py-2 disabled:opacity-60"
+                              accessibilityRole="button"
+                              accessibilityLabel="Change shop logo"
+                            >
+                              {uploadingShopLogo ? (
+                                <ActivityIndicator size="small" color="#FFFFFF" />
+                              ) : (
+                                <ProfileIcon name="upload" color="#FFFFFF" size={14} />
+                              )}
+                              <Text className="text-[11px] font-bold text-white">
+                                {uploadingShopLogo ? 'Selecting…' : 'Change Logo'}
+                              </Text>
+                            </Pressable>
+                            {shopSettings.logoUrl ? (
+                              <Pressable
+                                onPress={() => updateShopField('logoUrl', '')}
+                                disabled={savingShop || uploadingShopLogo}
+                                className="min-h-9 flex-row items-center gap-1 rounded-lg bg-rose-50 px-3 py-2 disabled:opacity-60"
+                                accessibilityRole="button"
+                                accessibilityLabel="Remove shop logo"
+                              >
+                                <ProfileIcon name="trash" color="#BE123C" size={13} />
+                                <Text className="text-[11px] font-bold text-rose-700">Remove</Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                          <Text className="text-[10px] text-slate-500">
+                            PNG, JPG or WebP; max 1 MB
+                          </Text>
+                        </View>
+                      </View>
+
+                      <ProfileFormField
+                        label="Shop Name *"
+                        value={shopSettings.shopName}
+                        onChangeText={value => updateShopField('shopName', value)}
+                        editable={!savingShop}
+                        maxLength={120}
+                        placeholder="Enter shop name"
+                      />
+                      <ProfileFormField
+                        label="GST Number"
+                        value={shopSettings.gstNumber}
+                        onChangeText={value => updateShopField('gstNumber', value)}
+                        editable={!savingShop}
+                        maxLength={100}
+                        placeholder="Enter GST number"
+                      />
+                      <ProfileFormField
+                        label="Contact Phone"
+                        value={shopSettings.phone}
+                        onChangeText={value => updateShopField('phone', value)}
+                        editable={!savingShop}
+                        keyboardType="phone-pad"
+                        maxLength={50}
+                        placeholder="Enter contact phone"
+                      />
+                      <ProfileFormField
+                        label="Contact Email"
+                        value={shopSettings.email}
+                        onChangeText={value => updateShopField('email', value)}
+                        editable={!savingShop}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        maxLength={254}
+                        placeholder="Enter contact email"
+                      />
+                      <ProfileFormField
+                        label="Shop Address"
+                        value={shopSettings.address}
+                        onChangeText={value => updateShopField('address', value)}
+                        editable={!savingShop}
+                        multiline
+                        numberOfLines={3}
+                        placeholder="Enter shop address"
+                      />
+                      <ProfileFormField
+                        label="Receipt Footer Message"
+                        value={shopSettings.footerMessage}
+                        onChangeText={value => updateShopField('footerMessage', value)}
+                        editable={!savingShop}
+                        multiline
+                        numberOfLines={3}
+                        maxLength={1000}
+                        placeholder="Message shown at the bottom of receipts"
+                      />
+
+                      <View className="mt-2 border-t border-slate-100 pt-4">
+                        <Pressable
+                          onPress={saveShopInformation}
+                          disabled={savingShop || uploadingShopLogo}
+                          className={`flex-row items-center justify-center rounded-xl bg-primary py-3.5 shadow-xs ${
+                            savingShop || uploadingShopLogo
+                              ? 'opacity-60'
+                              : 'active:opacity-90'
+                          }`}
+                          accessibilityRole="button"
+                          accessibilityLabel="Save shop information"
+                        >
+                          {savingShop ? (
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                          ) : (
+                            <ProfileIcon name="check" color="#FFFFFF" size={16} />
+                          )}
+                          <Text className="ml-2 text-sm font-bold text-white">
+                            {savingShop ? 'Saving…' : 'Save Shop Information'}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              ) : null}
+
               {/* TAB 4: ACTIVITY LOG & ACCOUNT INFO */}
               {activeSection === 'activity-log' ? (
                 <View className="gap-4">
@@ -1013,6 +1329,10 @@ function Profile({ user, onUserUpdated, onLogout, onBack }: ProfileProps) {
                             {profile.status || 'Active'}
                           </Text>
                         </View>
+                      </View>
+                      <View className="flex-row items-center justify-between px-3.5 py-2.5">
+                        <Text className="text-xs text-slate-500">Last Login</Text>
+                        <Text className="text-xs font-semibold text-slate-700">Not tracked</Text>
                       </View>
                       <View className="flex-row items-center justify-between px-3.5 py-2.5">
                         <Text className="text-xs text-slate-500">Member Since</Text>
@@ -1093,7 +1413,7 @@ function TabButton({
   onPress,
 }: {
   label: string;
-  icon: 'user' | 'lock' | 'bell' | 'activity';
+  icon: 'user' | 'building' | 'lock' | 'bell' | 'activity';
   active: boolean;
   onPress: () => void;
 }) {
@@ -1121,6 +1441,43 @@ function TabButton({
   );
 }
 
+function ProfileFormField({
+  label,
+  multiline = false,
+  ...inputProps
+}: Pick<
+  TextInputProps,
+  | 'autoCapitalize'
+  | 'editable'
+  | 'keyboardType'
+  | 'maxLength'
+  | 'numberOfLines'
+  | 'onChangeText'
+  | 'placeholder'
+  | 'value'
+> & {
+  label: string;
+  multiline?: boolean;
+}) {
+  return (
+    <View>
+      <Text className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-muted">
+        {label}
+      </Text>
+      <TextInput
+        {...inputProps}
+        multiline={multiline}
+        textAlignVertical={multiline ? 'top' : 'center'}
+        placeholderTextColor="#94A3B8"
+        className={`rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-slate-800 ${
+          multiline ? 'min-h-20' : ''
+        }`}
+        accessibilityLabel={label}
+      />
+    </View>
+  );
+}
+
 function ProfileIcon({
   name,
   color,
@@ -1128,6 +1485,7 @@ function ProfileIcon({
 }: {
   name:
     | 'user'
+    | 'building'
     | 'lock'
     | 'bell'
     | 'activity'
@@ -1158,6 +1516,18 @@ function ProfileIcon({
             strokeLinejoin="round"
           />
           <Circle cx="12" cy="7" r="4" stroke={color} strokeWidth={2} />
+        </Svg>
+      );
+    case 'building':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M3 21h18M5 21V5l7-3v19M19 21V9l-7-4M8 8v.01M8 12v.01M8 16v.01M15 10v.01M15 14v.01M15 18v.01"
+            stroke={color}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </Svg>
       );
     case 'lock':
