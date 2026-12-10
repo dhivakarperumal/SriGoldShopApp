@@ -13,6 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import api from '../../api';
 import AdminStatCard from '../Components/AdminStatCard';
@@ -886,82 +887,93 @@ function CustomerCard({
   index: number;
   onPress: () => void;
 }) {
-  const sourceEntries = Object.entries(customer.sources) as Array<[SourceKey, SourceSummary]>;
   const initials = customer.name
     .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map(part => part.charAt(0).toUpperCase())
     .join('') || 'C';
-  const statuses = [...new Set(sourceEntries.flatMap(([, summary]) => summary.statuses))];
+  const statuses = [...new Set(
+    Object.values(customer.sources).flatMap(summary => summary?.statuses || []),
+  )].filter(status => status.toLowerCase() !== 'verified');
 
   return (
     <Pressable
-      className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm active:border-emerald-300"
+      className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm active:border-emerald-300"
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`View details for customer ${index}, ${customer.name}`}
     >
-      <View className="p-4">
+      <View className="absolute bottom-0 left-0 top-0 w-1 bg-primary" />
+      <View className="py-4 pl-5 pr-4">
         <View className="flex-row items-center">
-          <View className="h-12 w-12 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50">
-            <Text className="text-sm font-extrabold text-emerald-800">{initials}</Text>
+          <View className="h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100">
+            <Text className="text-xl font-extrabold text-primary">{initials}</Text>
           </View>
-          <View className="ml-3 min-w-0 flex-1">
+          <View className="mx-3 h-12 w-[2px] rounded-full bg-accent" />
+          <View className="min-w-0 flex-1">
             <Text className="text-base font-extrabold text-slate-900" numberOfLines={1}>
               {customer.name || 'Customer'}
             </Text>
-            <Text className="mt-1 text-xs text-slate-500" numberOfLines={1}>
-              {customer.phone || customer.email || 'No contact details'}
-            </Text>
-            {customer.phone && customer.email ? (
-              <Text className="mt-0.5 text-xs text-slate-500" numberOfLines={1}>
-                {customer.email}
-              </Text>
-            ) : null}
-          </View>
-          <View className="ml-2 rounded-full bg-slate-100 px-2.5 py-1">
-            <Text className="text-[10px] font-bold text-slate-500">#{index}</Text>
-          </View>
-        </View>
-
-        <View className="mt-4">
-          <Text className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Customer sources
-          </Text>
-          <View className="flex-row flex-wrap gap-2">
-            {sourceEntries.map(([source, summary]) => (
-              <View key={source} className="rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-1.5">
-                <Text className="text-[10px] font-bold text-emerald-800">
-                  {SOURCE_LABELS[source]} · {summary.records.length}
+            {customer.phone ? (
+              <View className="mt-1 flex-row items-center">
+                <Ionicons name="call-outline" size={14} color="#475569" />
+                <Text className="ml-1.5 flex-1 text-xs text-slate-600" numberOfLines={1}>
+                  {customer.phone}
                 </Text>
               </View>
-            ))}
+            ) : null}
+            {customer.email ? (
+              <View className="mt-1 flex-row items-center">
+                <Ionicons name="mail-outline" size={14} color="#475569" />
+                <Text className="ml-1.5 flex-1 text-xs text-slate-600" numberOfLines={1}>
+                  {customer.email}
+                </Text>
+              </View>
+            ) : null}
+            {!customer.phone && !customer.email ? (
+              <Text className="mt-1 text-xs text-slate-500">No contact details</Text>
+            ) : null}
+          </View>
+          <View className="ml-2 rounded-full bg-emerald-100 px-2.5 py-1">
+            <Text className="text-[10px] font-extrabold text-emerald-900">#{index}</Text>
           </View>
         </View>
 
         {statuses.length ? (
-          <View className="mt-3 flex-row flex-wrap gap-1.5">
+          <View className="mt-4 flex-row flex-wrap gap-2">
             {statuses.map(status => (
-              <View key={status} className="rounded-full bg-slate-100 px-2.5 py-1">
-                <Text className="text-[10px] font-semibold text-slate-600">{status}</Text>
+              <View
+                key={status}
+                className={`rounded-full px-3 py-1.5 ${
+                  status.toLowerCase() === 'active'
+                    ? 'bg-emerald-100'
+                    : status.toLowerCase().includes('paid')
+                      ? 'bg-amber-100'
+                      : 'bg-slate-100'
+                }`}
+              >
+                <Text className={`text-[10px] font-bold ${
+                  status.toLowerCase() === 'active'
+                    ? 'text-emerald-800'
+                    : status.toLowerCase().includes('paid')
+                      ? 'text-amber-900'
+                      : 'text-slate-700'
+                }`}>{status}</Text>
               </View>
             ))}
           </View>
         ) : null}
-      </View>
 
-      <View className="flex-row items-center justify-between border-t border-slate-100 bg-slate-50 px-4 py-3">
-        <View>
-          <Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-            Latest activity
-          </Text>
-          <Text className="mt-0.5 text-xs font-bold text-slate-700">{formatDate(customer.date)}</Text>
-        </View>
-        <View className="flex-row items-center">
-          <Text className="text-xs font-extrabold text-emerald-800">View details</Text>
-          <View className="ml-2 h-7 w-7 items-center justify-center rounded-full bg-emerald-100">
-            <Text className="text-base font-bold text-emerald-800">›</Text>
+        <View className="mt-4 flex-row items-center justify-between border-t border-slate-100 pt-3">
+          <View>
+            <Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+              Latest activity
+            </Text>
+            <Text className="mt-0.5 text-xs font-bold text-slate-800">{formatDate(customer.date)}</Text>
+          </View>
+          <View className="rounded-xl bg-primary px-4 py-2.5">
+            <Text className="text-xs font-bold text-white">View details</Text>
           </View>
         </View>
       </View>
