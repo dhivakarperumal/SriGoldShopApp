@@ -36,6 +36,7 @@ import AllGoldRate, {
 } from './src/Admin/DailyGoldRate/AllGoldRate';
 import AddGoldrate from './src/Admin/DailyGoldRate/AddGoldrate';
 import Customers from './src/Admin/MorePages/Customer';
+import UserManagement from './src/Admin/MorePages/UserManagement';
 import Dealers from './src/Admin/MorePages/Dealers';
 import AddDealers from './src/Admin/MorePages/AddDealers';
 import LoanCustomerManagement from './src/Admin/Loanmanegements/LoanCustomerManagement';
@@ -71,6 +72,7 @@ const ADMIN_BACK_ROUTES: Record<AdminRoute, AdminRoute | null> = {
   dailyGoldRates: 'more',
   addGoldrate: 'dailyGoldRates',
   customers: 'more',
+  userManagement: 'more',
   dealers: 'more',
   addDealer: 'dealers',
   loanCustomers: 'more',
@@ -456,6 +458,8 @@ function App() {
                             onBack={() => navigateAdmin('more')}
                           />
                         )
+                      : route === 'userManagement'
+                        ? <UserManagement onBack={() => navigateAdmin('more')} />
                       : route === 'dealers'
                         ? (
                           <Dealers

@@ -33,6 +33,7 @@ export type AdminRoute =
   | 'dailyGoldRates'
   | 'addGoldrate'
   | 'customers'
+  | 'userManagement'
   | 'dealers'
   | 'addDealer'
   | 'loanCustomers'
