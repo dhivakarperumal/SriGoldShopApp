@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import {
   ActivityIndicator,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -325,6 +327,8 @@ function UserManagement({ onBack }: { onBack: () => void }) {
   const [search, setSearch] = useState('');
   const [activeSource, setActiveSource] = useState<FilterKey>('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [isSourcePickerVisible, setIsSourcePickerVisible] = useState(false);
+  const [isStatusPickerVisible, setIsStatusPickerVisible] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedCustomer, setSelectedCustomer] = useState<UnifiedCustomer | null>(null);
   const [activeDetailSource, setActiveDetailSource] = useState<'overview' | SourceKey>('overview');
@@ -407,10 +411,23 @@ function UserManagement({ onBack }: { onBack: () => void }) {
   );
   const customerCount = (source: SourceKey) =>
     customers.filter(customer => customer.sources[source]).length;
+  const totalRecordCount = Object.values(lists).reduce(
+    (total, records) => total + records.length,
+    0,
+  );
+  const activeSourceLabel = activeSource === 'all'
+    ? 'All Sources'
+    : SOURCES.find(source => source.key === activeSource)?.label || 'All Sources';
+  const activeStatusLabel = statusFilter === 'all' ? 'All Statuses' : statusFilter;
 
   const refreshCustomers = () => {
     setRefreshing(true);
     setRefreshKey(key => key + 1);
+  };
+
+  const selectSource = (source: FilterKey) => {
+    setActiveSource(source);
+    setCurrentPage(1);
   };
 
   const openDatePicker = (target: DateTarget) => {
@@ -485,51 +502,48 @@ function UserManagement({ onBack }: { onBack: () => void }) {
             }
             keyboardShouldPersistTaps="handled"
           >
-            <View className="rounded-2xl bg-primary p-4">
-              <Text className="text-[10px] font-bold uppercase tracking-[2px] text-emerald-200">
-                Customer Directory
-              </Text>
-              <Text className="mt-1 text-xl font-black text-white">Users Management</Text>
-              <Text className="mt-1 text-xs leading-5 text-emerald-50/80">
-                Combined customer records from users, loans, take orders, and billing.
-              </Text>
-            </View>
-
             <View className="flex-row flex-wrap justify-between">
               <DirectoryStatCard
                 label="All Customers"
                 value={customers.length}
                 icon="users"
                 tone="green"
-                onPress={() => setActiveSource('all')}
+                onPress={() => selectSource('all')}
               />
               <DirectoryStatCard
                 label="Registered Users"
                 value={customerCount('users')}
                 icon="users"
                 tone="blue"
-                onPress={() => setActiveSource('users')}
+                onPress={() => selectSource('users')}
               />
               <DirectoryStatCard
                 label="Loan Customers"
                 value={customerCount('loans')}
                 icon="loan"
                 tone="purple"
-                onPress={() => setActiveSource('loans')}
+                onPress={() => selectSource('loans')}
               />
               <DirectoryStatCard
                 label="Take Order Customers"
                 value={customerCount('orders')}
                 icon="list"
                 tone="teal"
-                onPress={() => setActiveSource('orders')}
+                onPress={() => selectSource('orders')}
               />
               <DirectoryStatCard
                 label="Billing Customers"
                 value={customerCount('bills')}
                 icon="fund"
                 tone="wine"
-                onPress={() => setActiveSource('bills')}
+                onPress={() => selectSource('bills')}
+              />
+              <DirectoryStatCard
+                label="Total Records"
+                value={totalRecordCount}
+                icon="list"
+                tone="green"
+                detail="Across all sources"
               />
             </View>
 
@@ -554,52 +568,18 @@ function UserManagement({ onBack }: { onBack: () => void }) {
                 ) : null}
               </View>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-                {([
-                  ['all', 'All Sources'],
-                  ...SOURCES.map(source => [source.key, source.label] as const),
-                ] as const).map(([key, label]) => (
-                  <Pressable
-                    key={key}
-                    className={`rounded-full border px-3 py-2 ${
-                      activeSource === key ? 'border-primary bg-primary' : 'border-slate-200 bg-white'
-                    }`}
-                    onPress={() => {
-                      setActiveSource(key);
-                      setCurrentPage(1);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: activeSource === key }}
-                  >
-                    <Text className={`text-xs font-bold ${
-                      activeSource === key ? 'text-white' : 'text-slate-600'
-                    }`}>{label}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-
-              {statusOptions.length ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-                  {['all', ...statusOptions].map(status => (
-                    <Pressable
-                      key={status}
-                      className={`rounded-full border px-3 py-2 ${
-                        statusFilter === status ? 'border-emerald-700 bg-emerald-50' : 'border-slate-200 bg-white'
-                      }`}
-                      onPress={() => {
-                        setStatusFilter(status);
-                        setCurrentPage(1);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: statusFilter === status }}
-                    >
-                      <Text className={`text-xs font-bold ${
-                        statusFilter === status ? 'text-emerald-800' : 'text-slate-600'
-                      }`}>{status === 'all' ? 'All Statuses' : status}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              ) : null}
+              <View className="flex-row gap-2">
+                <FilterDropdown
+                  label={activeSourceLabel}
+                  accessibilityLabel={`Source filter: ${activeSourceLabel}`}
+                  onPress={() => setIsSourcePickerVisible(true)}
+                />
+                <FilterDropdown
+                  label={activeStatusLabel}
+                  accessibilityLabel={`Status filter: ${activeStatusLabel}`}
+                  onPress={() => setIsStatusPickerVisible(true)}
+                />
+              </View>
 
               <View className="flex-row gap-2">
                 <DateButton
@@ -723,6 +703,63 @@ function UserManagement({ onBack }: { onBack: () => void }) {
           </ScrollView>
         )}
       </SafeAreaView>
+
+      <Modal
+        visible={isSourcePickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsSourcePickerVisible(false)}
+      >
+        <ModalBackdrop onClose={() => setIsSourcePickerVisible(false)}>
+          <Text className="text-lg font-bold text-slate-900">Select customer source</Text>
+          <Text className="mt-1 text-xs text-muted">Choose which customer records to show.</Text>
+          <ScrollView className="mt-4 max-h-80">
+            {([
+              { key: 'all', label: 'All Sources' },
+              ...SOURCES.map(source => ({ key: source.key, label: source.label })),
+            ] as const).map(option => {
+              const isSelected = activeSource === option.key;
+              return (
+                <FilterOption
+                  key={option.key}
+                  label={option.label}
+                  selected={isSelected}
+                  onPress={() => {
+                    selectSource(option.key);
+                    setIsSourcePickerVisible(false);
+                  }}
+                />
+              );
+            })}
+          </ScrollView>
+        </ModalBackdrop>
+      </Modal>
+
+      <Modal
+        visible={isStatusPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsStatusPickerVisible(false)}
+      >
+        <ModalBackdrop onClose={() => setIsStatusPickerVisible(false)}>
+          <Text className="text-lg font-bold text-slate-900">Select customer status</Text>
+          <Text className="mt-1 text-xs text-muted">Choose which customer statuses to show.</Text>
+          <ScrollView className="mt-4 max-h-80">
+            {['all', ...statusOptions].map(status => (
+              <FilterOption
+                key={status}
+                label={status === 'all' ? 'All Statuses' : status}
+                selected={statusFilter === status}
+                onPress={() => {
+                  setStatusFilter(status);
+                  setCurrentPage(1);
+                  setIsStatusPickerVisible(false);
+                }}
+              />
+            ))}
+          </ScrollView>
+        </ModalBackdrop>
+      </Modal>
     </View>
   );
 }
@@ -741,17 +778,82 @@ function DateButton({ label, value, onPress }: { label: string; value: string; o
   );
 }
 
+function FilterDropdown({
+  label,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className="min-h-12 min-w-0 flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-surface px-2.5"
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+    >
+      <Text className="min-w-0 flex-1 text-xs font-semibold text-slate-800" numberOfLines={1}>
+        {label}
+      </Text>
+      <Text className="ml-2 text-sm text-slate-500">⌄</Text>
+    </Pressable>
+  );
+}
+
+function FilterOption({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className={`mb-2 flex-row items-center justify-between rounded-xl border px-4 py-3 ${
+        selected ? 'border-primary bg-primary/10' : 'border-slate-200 bg-surface'
+      }`}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+    >
+      <Text className={`text-sm font-semibold ${selected ? 'text-primary' : 'text-slate-700'}`}>
+        {label}
+      </Text>
+      {selected ? <Text className="font-bold text-primary">✓</Text> : null}
+    </Pressable>
+  );
+}
+
+function ModalBackdrop({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  return (
+    <View className="flex-1 justify-center bg-slate-950/50 px-5">
+      <Pressable
+        className="absolute inset-0"
+        onPress={onClose}
+        accessibilityLabel="Close dialog"
+      />
+      <View className="rounded-2xl bg-surface p-5">{children}</View>
+    </View>
+  );
+}
+
 function DirectoryStatCard({
   label,
   value,
   icon,
   tone,
+  detail,
   onPress,
 }: {
   label: string;
   value: string | number;
   icon: StatIcon;
   tone: StatTone;
+  detail?: string;
   onPress?: () => void;
 }) {
   const card = (
@@ -761,6 +863,7 @@ function DirectoryStatCard({
       icon={icon}
       tone={tone}
       fullWidth
+      detail={detail}
       accessible={!onPress}
     />
   );
